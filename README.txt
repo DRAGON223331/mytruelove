@@ -1,15 +1,5 @@
-ديت يارا – Custom Night Background
+Yara Date Art - Full 3D Environment Update
 
-- تم بناء خلفية ليلية إجرائيًا داخل الكود باستخدام Canvas: سماء متدرجة، قمر، نجوم، ومدينة مضاءة.
-- الخلفية تعمل من الاتجاهين حتى تظهر للطرفين في جلسة اللعب.
-- عدّلنا ألوان وإضاءة المشهد والخشب والطاولة.
-- حدّثنا ألوان الواجهة لتناسب الهوية الليلية.
-- تم فحص JavaScript باستخدام Node.js بدون أخطاء Syntax.
+The flat night panorama and its large rectangular sky planes have been removed. The scene now uses an enclosing procedural 3D sky dome, spatial star field, spherical moon with glow, and individually modeled 3D city buildings with emissive windows on both viewing sides. No rooftop/night-sky background image is used.
 
-التشغيل:
-1) فك ضغط الملف.
-2) افتح index.html أو ارفع محتويات المجلد إلى مشروع Vercel.
-3) ارفع الملفات كلها معًا، ولا تحتاج إلى أي صورة خلفية خارجية؛ الخلفية تُنشأ تلقائيًا داخل الصفحة.
-
-ملاحظة:
-هذا التحديث يغيّر الرسوم والبيئة داخل المشروع فقط، ولا يغيّر نظام اللعب أو الاتصال بين اللاعبين.
+Open index.html or deploy the project as before. The existing date scene, controls, and interactions are retained.
