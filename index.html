@@ -94,7 +94,7 @@ $('cr').onclick=()=>{crowdOn=!crowdOn;if(crowdG)crowdG.gain.value=crowdOn?.14:0;
 
 /* ---------- 3D ---------- */
 const cv=$('c'),LOW_POWER=(navigator.hardwareConcurrency&&navigator.hardwareConcurrency<=4)||/Android|iPhone|iPad/i.test(navigator.userAgent),R=new THREE.WebGLRenderer({canvas:cv,antialias:!LOW_POWER,powerPreference:'high-performance',stencil:false,depth:true});
-R.setPixelRatio(Math.min(devicePixelRatio,LOW_POWER?1:1.35));R.outputEncoding=THREE.sRGBEncoding;R.toneMapping=THREE.ACESFilmicToneMapping;R.toneMappingExposure=0.82;R.shadowMap.enabled=false;
+R.setPixelRatio(Math.min(devicePixelRatio,LOW_POWER?1:1.35));R.outputEncoding=THREE.sRGBEncoding;R.toneMapping=THREE.ACESFilmicToneMapping;R.toneMappingExposure=0.76;R.shadowMap.enabled=false;
 const S=new THREE.Scene();S.background=new THREE.Color(0x3b245b);S.fog=new THREE.Fog(0x39204f,24,68);
 const cam=new THREE.PerspectiveCamera(55,1,.1,100);
 function rs(){R.setSize(innerWidth,innerHeight);cam.aspect=innerWidth/innerHeight;cam.fov=innerWidth<innerHeight?70:55;cam.updateProjectionMatrix()}
@@ -102,22 +102,36 @@ addEventListener('resize',rs);rs();
 const M=(c,e)=>new THREE.MeshStandardMaterial({color:c,roughness:.7,emissive:e||0,emissiveIntensity:e?1:0});
 const add=(geo,mat,x,y,z,p)=>{const m=new THREE.Mesh(geo,mat);m.position.set(x,y,z);(p||S).add(m);return m};
 // Sunset rooftop panorama generated for this game; loaded locally for offline play.
-new THREE.TextureLoader().load('rooftop-sunset.webp',tex=>{tex.encoding=THREE.sRGBEncoding;const sky=new THREE.Mesh(new THREE.PlaneGeometry(52,29.25),new THREE.MeshBasicMaterial({map:tex,depthWrite:false,fog:false}));sky.position.set(0,5.2,-24);S.add(sky);});
-S.add(new THREE.HemisphereLight(0xffc5d8,0x39233c,0.72));
-S.add(new THREE.AmbientLight(0x6a6aa8,.22));
-const moonL=new THREE.DirectionalLight(0xffc18b,0.78);moonL.position.set(-5,9,-6);moonL.castShadow=false;S.add(moonL);
-const warmFill=new THREE.PointLight(0xff789f,.48,20);warmFill.position.set(-4,3,1);S.add(warmFill);
-const coolFill=new THREE.PointLight(0xa17cff,.26,20);coolFill.position.set(4,4,-5);S.add(coolFill);
-const candleL=new THREE.PointLight(0xffa34d,.55,7);candleL.position.set(0,1.4,0);candleL.castShadow=false;S.add(candleL);
+new THREE.TextureLoader().load('rooftop-sunset.webp',tex=>{
+ const img=tex.image,night=document.createElement('canvas');night.width=img.width;night.height=img.height;
+ const cx=night.getContext('2d');cx.drawImage(img,0,0);
+ // Convert the sunset panorama into a believable late-night city view without losing its detail.
+ cx.fillStyle='rgba(13,12,39,.66)';cx.fillRect(0,0,night.width,night.height);
+ const grad=cx.createLinearGradient(0,0,0,night.height);
+ grad.addColorStop(0,'rgba(17,20,58,.34)');grad.addColorStop(.55,'rgba(23,18,55,.12)');grad.addColorStop(1,'rgba(8,10,28,.48)');
+ cx.fillStyle=grad;cx.fillRect(0,0,night.width,night.height);
+ const nt=new THREE.CanvasTexture(night);nt.encoding=THREE.sRGBEncoding;
+ const sky=new THREE.Mesh(new THREE.PlaneGeometry(52,29.25),new THREE.MeshBasicMaterial({map:nt,depthWrite:false,fog:false}));
+ sky.position.set(0,5.2,-24);S.add(sky);
+ // A small moon sits in the distance, not over the playable rooftop.
+ const moon=new THREE.Mesh(new THREE.SphereGeometry(.72,24,24),new THREE.MeshBasicMaterial({color:0xe9e5ff,fog:false}));
+ moon.position.set(-10,11.8,-23.75);S.add(moon);
+});
+S.add(new THREE.HemisphereLight(0x9b9bc9,0x211b32,0.48));
+S.add(new THREE.AmbientLight(0x45436f,.16));
+const moonL=new THREE.DirectionalLight(0x9c9bcf,0.42);moonL.position.set(-5,9,-6);moonL.castShadow=false;S.add(moonL);
+const warmFill=new THREE.PointLight(0xd65d9a,.24,18);warmFill.position.set(-4,3,1);S.add(warmFill);
+const coolFill=new THREE.PointLight(0x7770cf,.18,18);coolFill.position.set(4,4,-5);S.add(coolFill);
+const candleL=new THREE.PointLight(0xffa34d,.24,5);candleL.position.set(0,1.4,0);candleL.castShadow=false;S.add(candleL);
 add(new THREE.BoxGeometry(16,.3,16),new THREE.MeshStandardMaterial({map:(()=>{const c=document.createElement('canvas');c.width=c.height=256;const x=c.getContext('2d');x.fillStyle='#4a2c1a';x.fillRect(0,0,256,256);for(let i=0;i<8;i++){x.fillStyle='hsl(25,'+(35+Math.random()*12)+'%,'+(17+Math.random()*10)+'%)';x.fillRect(i*32+1,0,30,256);for(let k=0;k<30;k++){x.fillStyle='rgba(0,0,0,.09)';x.fillRect(i*32+Math.random()*30,Math.random()*256,1,20+Math.random()*40)}}const t=new THREE.CanvasTexture(c);t.wrapS=t.wrapT=THREE.RepeatWrapping;t.repeat.set(5,5);return t})(),roughness:.5,metalness:.08}),0,-.15,0);
 add(new THREE.BoxGeometry(16,.9,.15),M(0x20202e),0,.45,-7.5);add(new THREE.BoxGeometry(16,.9,.15),M(0x20202e),0,.45,7.5);
 add(new THREE.BoxGeometry(.15,.9,16),M(0x20202e),-8,.45,0);add(new THREE.BoxGeometry(.15,.9,16),M(0x20202e),8,.45,0);
-for(let i=0;i<68;i++){const sg=i%2?1:-1,h=3+Math.random()*12,x=-30+(i>>1)*1.8+Math.random();add(new THREE.BoxGeometry(1.6,h,1.6),M(0x12122a),x,h/2-2,sg*(16+Math.random()*8))}
+// Distant skyline is painted into the night panorama; no foreground blocks.
 (function(){const g=new THREE.BufferGeometry(),p=[];for(let i=0;i<360;i++)p.push(-30+Math.random()*60,-1+Math.random()*10,(Math.random()<.5?-1:1)*(15.5+Math.random()*8));
  g.setAttribute('position',new THREE.Float32BufferAttribute(p,3));S.add(new THREE.Points(g,new THREE.PointsMaterial({color:0xffd27a,size:.12})))
  const g2=new THREE.BufferGeometry(),q=[];for(let i=0;i<220;i++)q.push(-45+Math.random()*90,12+Math.random()*25,Math.random()<.5?-40:40);
  g2.setAttribute('position',new THREE.Float32BufferAttribute(q,3));S.add(new THREE.Points(g2,new THREE.PointsMaterial({color:0xffffff,size:.25,fog:false})))})();
-add(new THREE.SphereGeometry(2,24,24),new THREE.MeshBasicMaterial({color:0xfff2c8,fog:false}),-14,20,-40);add(new THREE.SphereGeometry(2,24,24),new THREE.MeshBasicMaterial({color:0xfff2c8,fog:false}),14,20,40);
+
 for(let i=0;i<15;i++){const x=-6.5+i*.93;add(new THREE.SphereGeometry(.07,8,8),new THREE.MeshBasicMaterial({color:0xffcf70}),x,3.5-.45*Math.sin(i/14*Math.PI),-1)}
 // table
 add(new THREE.CylinderGeometry(.85,.85,.06,32),M(0xf4e8da),0,.9,0);
@@ -131,14 +145,14 @@ chair(1.5,1);chair(-1.5,-1);
 /* ---- تحسينات بصرية: مفرش، كاسات، وهج، نباتات، غبار ذهبي ---- */
 const glowT=(()=>{const c=document.createElement('canvas');c.width=c.height=64;const x=c.getContext('2d'),g=x.createRadialGradient(32,32,0,32,32,32);g.addColorStop(0,'rgba(255,225,160,1)');g.addColorStop(.3,'rgba(255,180,90,.4)');g.addColorStop(1,'rgba(255,160,60,0)');x.fillStyle=g;x.fillRect(0,0,64,64);return new THREE.CanvasTexture(c)})();
 function glow(x,y,z,s){const sp=new THREE.Sprite(new THREE.SpriteMaterial({map:glowT,blending:THREE.AdditiveBlending,depthWrite:false,fog:false}));sp.position.set(x,y,z);sp.scale.set(s,s,1);S.add(sp);return sp}
-const candleGlow=glow(0,1.2,0,.6);
+const candleGlow=glow(0,1.2,0,.36);
 for(let i=0;i<15;i++){const x=-6.5+i*.93,y=3.5-.45*Math.sin(i/14*Math.PI);glow(x,y,-1,.45);add(new THREE.SphereGeometry(.07,8,8),new THREE.MeshBasicMaterial({color:0xffcf70}),x,y,1);glow(x,y,1,.45)}
 add(new THREE.CylinderGeometry(.88,1.0,.45,40,1,true),new THREE.MeshStandardMaterial({color:0xf4e8da,side:THREE.DoubleSide,roughness:.9}),0,.68,0);
 const gl=new THREE.MeshStandardMaterial({color:0xffffff,transparent:true,opacity:.3,roughness:.05,metalness:.2});
 [1,-1].forEach(sd=>{const x=.62,z=sd*.18;add(new THREE.CylinderGeometry(.05,.03,.1,14),gl,x,1.03,z);add(new THREE.CylinderGeometry(.045,.03,.05,14),M(0x7a0f2e),x,1.0,z);add(new THREE.CylinderGeometry(.007,.007,.06,6),gl,x,.96,z);add(new THREE.CylinderGeometry(.035,.035,.006,14),gl,x,.93,z)});
 for(let sd=-1;sd<=1;sd+=2)for(let i=0;i<7;i++){const x=-6+i*2,z=sd*7.1;add(new THREE.CylinderGeometry(.22,.17,.35,12),M(0x6a3b24),x,.17,z);add(new THREE.SphereGeometry(.3,10,10),M(0x1f5a32),x,.55,z);for(let k=0;k<3;k++)add(new THREE.SphereGeometry(.07,8,8),M(0xff7aa8,0x551133),x+(k-1)*.17,.72+k%2*.08,z+.12)}
 const dg=new THREE.BufferGeometry(),dp=new Float32Array(105);for(let i=0;i<35;i++){dp[i*3]=Math.random()*8-4;dp[i*3+1]=Math.random()*4;dp[i*3+2]=Math.random()*8-4}
-dg.setAttribute('position',new THREE.BufferAttribute(dp,3));S.add(new THREE.Points(dg,new THREE.PointsMaterial({color:0xffc98a,size:.05,transparent:true,opacity:.7,depthWrite:false})));
+dg.setAttribute('position',new THREE.BufferAttribute(dp,3));S.add(new THREE.Points(dg,new THREE.PointsMaterial({color:0xffc98a,size:.05,transparent:true,opacity:.38,depthWrite:false})));
 function avatar(color,girl,hair,skin,kind){
   const g=new THREE.Group(),waiter=kind==='waiter',woman=kind==='woman'||girl;
   const skinMat=M(skin||0xf1c9a5),hairMat=M(hair||0x2a1a10),outfit=M(color),dark=M(0x20202b),shoe=M(waiter?0x111116:woman?0xf3e6df:0x4b2418);
@@ -243,9 +257,9 @@ function npcTable(x,z){
     add(new THREE.BoxGeometry(.6,.08,.6),M(0x4a2c1c),x,.5,z+s*1.15);
   });
 }
-[[-4.6,-1.8],[5.3,3],[-2.3,-4.9]].forEach(a=>npcTable(a[0],a[1]));
+// Keep the date scene focused on the two main characters.
 function mkWalker(x0,x1,z,sp,dir){const av=avatar(pick(CL),Math.random()<.5,pick(HR),pick(SK));av.position.set(dir>0?x0:x1,0,z);walkers.push({av,legs:addLegs(av),x0,x1,sp,dir})}
-mkWalker(-7,7,-6.3,.65,1);
+// No roaming background NPCs: avoids characters popping into the camera edges.
 /* waiter */
 const HOME=new THREE.Vector3(3.8,0,-.5);aWt.position.copy(HOME);aWt.rotation.y=-Math.PI/2;const wLegs=addLegs(aWt);
 let wState='idle',wTarget=null,wJob=null,jobs=[],wUntil=0;
