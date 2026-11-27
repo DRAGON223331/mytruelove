@@ -94,7 +94,7 @@ $('cr').onclick=()=>{crowdOn=!crowdOn;if(crowdG)crowdG.gain.value=crowdOn?.14:0;
 
 /* ---------- 3D ---------- */
 const cv=$('c'),LOW_POWER=(navigator.hardwareConcurrency&&navigator.hardwareConcurrency<=4)||/Android|iPhone|iPad/i.test(navigator.userAgent),R=new THREE.WebGLRenderer({canvas:cv,antialias:!LOW_POWER,powerPreference:'high-performance',stencil:false,depth:true});
-R.setPixelRatio(Math.min(devicePixelRatio,LOW_POWER?1:1.35));R.outputEncoding=THREE.sRGBEncoding;R.toneMapping=THREE.ACESFilmicToneMapping;R.toneMappingExposure=1.15;R.shadowMap.enabled=false;
+R.setPixelRatio(Math.min(devicePixelRatio,LOW_POWER?1:1.35));R.outputEncoding=THREE.sRGBEncoding;R.toneMapping=THREE.ACESFilmicToneMapping;R.toneMappingExposure=0.82;R.shadowMap.enabled=false;
 const S=new THREE.Scene();S.background=new THREE.Color(0x3b245b);S.fog=new THREE.Fog(0x39204f,24,68);
 const cam=new THREE.PerspectiveCamera(55,1,.1,100);
 function rs(){R.setSize(innerWidth,innerHeight);cam.aspect=innerWidth/innerHeight;cam.fov=innerWidth<innerHeight?70:55;cam.updateProjectionMatrix()}
@@ -103,12 +103,12 @@ const M=(c,e)=>new THREE.MeshStandardMaterial({color:c,roughness:.7,emissive:e||
 const add=(geo,mat,x,y,z,p)=>{const m=new THREE.Mesh(geo,mat);m.position.set(x,y,z);(p||S).add(m);return m};
 // Sunset rooftop panorama generated for this game; loaded locally for offline play.
 new THREE.TextureLoader().load('rooftop-sunset.webp',tex=>{tex.encoding=THREE.sRGBEncoding;const sky=new THREE.Mesh(new THREE.PlaneGeometry(52,29.25),new THREE.MeshBasicMaterial({map:tex,depthWrite:false,fog:false}));sky.position.set(0,5.2,-24);S.add(sky);});
-S.add(new THREE.HemisphereLight(0xffc5d8,0x39233c,1.15));
-S.add(new THREE.AmbientLight(0x6a6aa8,.42));
-const moonL=new THREE.DirectionalLight(0xffc18b,1.25);moonL.position.set(-5,9,-6);moonL.castShadow=false;S.add(moonL);
-const warmFill=new THREE.PointLight(0xff789f,.95,20);warmFill.position.set(-4,3,1);S.add(warmFill);
-const coolFill=new THREE.PointLight(0xa17cff,.48,20);coolFill.position.set(4,4,-5);S.add(coolFill);
-const candleL=new THREE.PointLight(0xffa34d,1.6,9);candleL.position.set(0,1.4,0);candleL.castShadow=false;S.add(candleL);
+S.add(new THREE.HemisphereLight(0xffc5d8,0x39233c,0.72));
+S.add(new THREE.AmbientLight(0x6a6aa8,.22));
+const moonL=new THREE.DirectionalLight(0xffc18b,0.78);moonL.position.set(-5,9,-6);moonL.castShadow=false;S.add(moonL);
+const warmFill=new THREE.PointLight(0xff789f,.48,20);warmFill.position.set(-4,3,1);S.add(warmFill);
+const coolFill=new THREE.PointLight(0xa17cff,.26,20);coolFill.position.set(4,4,-5);S.add(coolFill);
+const candleL=new THREE.PointLight(0xffa34d,.55,7);candleL.position.set(0,1.4,0);candleL.castShadow=false;S.add(candleL);
 add(new THREE.BoxGeometry(16,.3,16),new THREE.MeshStandardMaterial({map:(()=>{const c=document.createElement('canvas');c.width=c.height=256;const x=c.getContext('2d');x.fillStyle='#4a2c1a';x.fillRect(0,0,256,256);for(let i=0;i<8;i++){x.fillStyle='hsl(25,'+(35+Math.random()*12)+'%,'+(17+Math.random()*10)+'%)';x.fillRect(i*32+1,0,30,256);for(let k=0;k<30;k++){x.fillStyle='rgba(0,0,0,.09)';x.fillRect(i*32+Math.random()*30,Math.random()*256,1,20+Math.random()*40)}}const t=new THREE.CanvasTexture(c);t.wrapS=t.wrapT=THREE.RepeatWrapping;t.repeat.set(5,5);return t})(),roughness:.5,metalness:.08}),0,-.15,0);
 add(new THREE.BoxGeometry(16,.9,.15),M(0x20202e),0,.45,-7.5);add(new THREE.BoxGeometry(16,.9,.15),M(0x20202e),0,.45,7.5);
 add(new THREE.BoxGeometry(.15,.9,16),M(0x20202e),-8,.45,0);add(new THREE.BoxGeometry(.15,.9,16),M(0x20202e),8,.45,0);
@@ -416,7 +416,7 @@ const clock=new THREE.Clock();
 let lastFrame=0,frameInterval=LOW_POWER?1000/30:1000/50,raf=0;
 function loop(nowFrame){
   raf=requestAnimationFrame(loop);if(document.hidden)return;if(nowFrame-lastFrame<frameInterval)return;lastFrame=nowFrame;const dt=Math.min(clock.getDelta(),.05),t=clock.elapsedTime,now=performance.now();
-  flame.scale.setScalar(1+.15*Math.sin(t*12));candleL.intensity=1.5+.2*Math.sin(t*9+Math.sin(t*3))+flare;
+  flame.scale.setScalar(1+.15*Math.sin(t*12));candleL.intensity=.52+.08*Math.sin(t*9+Math.sin(t*3))+flare*.25;
   const s=sideOf(me.role);
   cam.rotation.order='YXZ';cam.position.set(Math.sin(t*.3)*.015,1.72+Math.sin(t*.6)*.01,s*1.42);cam.rotation.set(pitch,(s===1?0:Math.PI)+yaw,0);
   const bk=Math.floor(Date.now()/70000);if(bk!==lastBk){lastBk=bk;if($('intro').style.display==='none'){starT=0;toast('🌠 نجمة بتعدي! بصوا فوق واتمنوا أمنية',5000)}}
