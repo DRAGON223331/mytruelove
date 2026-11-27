@@ -76,7 +76,7 @@ function audioInit(){
     crowdG=ac.createGain();crowdG.gain.value=.14;
     const lfo=ac.createOscillator(),lg=ac.createGain();lfo.frequency.value=.2;lg.gain.value=.04;lfo.connect(lg);lg.connect(crowdG.gain);lfo.start();
     s.connect(bp);bp.connect(crowdG);crowdG.connect(ac.destination);s.start();
-    musicG=ac.createGain();musicG.gain.value=.9;
+    musicG=ac.createGain();musicG.gain.value=.32;
     const dl=ac.createDelay();dl.delayTime.value=.32;const fb=ac.createGain();fb.gain.value=.35;dl.connect(fb);fb.connect(dl);
     musicG.connect(ac.destination);musicG.connect(dl);dl.connect(ac.destination);
     const ch=[[220,261.6,329.6],[174.6,220,261.6],[261.6,329.6,392],[196,246.9,293.7]],pat=[0,1,2,1,2,1,2,1];let st=0;
@@ -94,7 +94,7 @@ function clink(){
   [2400,3150].forEach((f,i)=>{const o=ac.createOscillator(),g=ac.createGain();o.frequency.value=f;
     g.gain.setValueAtTime(.035,t+i*.06);g.gain.exponentialRampToValueAtTime(.001,t+i*.06+.5);o.connect(g);g.connect(ac.destination);o.start(t+i*.06);o.stop(t+i*.06+.6)});
 }
-$('mu').onclick=()=>{musicOn=!musicOn;if(musicG)musicG.gain.value=musicOn?.9:0;$('mu').style.opacity=musicOn?1:.4};
+$('mu').onclick=()=>{musicOn=!musicOn;if(musicG)musicG.gain.value=musicOn?.32:0;$('mu').style.opacity=musicOn?1:.4};
 $('cr').onclick=()=>{crowdOn=!crowdOn;if(crowdG)crowdG.gain.value=crowdOn?.14:0;$('cr').style.opacity=crowdOn?1:.4};
 
 /* ---------- 3D ---------- */
