@@ -33,7 +33,9 @@ html,body{height:100%;margin:0;background:var(--bg);color:var(--fg);font-family:
 #hint{position:fixed;top:calc(52px + env(safe-area-inset-top,0px));left:50%;transform:translateX(-50%);background:var(--glass);padding:5px 12px;border-radius:12px;font-size:12px;display:none;pointer-events:none;text-align:center;width:max-content;max-width:92vw;opacity:.85}
 .hid{display:none!important}
 #bar{justify-content:center}
-#intro{position:fixed;inset:0;background:linear-gradient(180deg,rgba(13,8,27,.30),rgba(8,7,20,.86)),url('rooftop-night.webp') center/cover no-repeat;display:flex;align-items:center;justify-content:center;z-index:9;text-align:center;padding:20px}
+#intro{position:fixed;inset:0;background:radial-gradient(ellipse at 50% 42%,rgba(117,62,126,.30),transparent 38%),radial-gradient(ellipse at 15% 85%,rgba(193,74,125,.22),transparent 42%),radial-gradient(ellipse at 85% 18%,rgba(65,91,159,.24),transparent 38%),linear-gradient(155deg,#080a20 0%,#17112f 48%,#29142f 100%);display:flex;align-items:center;justify-content:center;z-index:9;text-align:center;padding:20px;overflow:hidden}
+#intro:before{content:"";position:absolute;inset:0;pointer-events:none;opacity:.7;background-image:radial-gradient(1px 1px at 12% 18%,#fff 98%,transparent),radial-gradient(2px 2px at 78% 22%,#ffe5f0 98%,transparent),radial-gradient(1px 1px at 63% 72%,#fff 98%,transparent),radial-gradient(1px 1px at 32% 62%,#fff 98%,transparent),radial-gradient(2px 2px at 91% 83%,#ffd7e8 98%,transparent);background-size:230px 190px,310px 260px,270px 220px,190px 240px,360px 300px}
+#intro div{position:relative;z-index:1}
 #intro div{max-width:360px;padding:28px 24px;border:1px solid #ffffff28;border-radius:26px;background:linear-gradient(145deg,#ffffff17,#ffffff08);box-shadow:0 24px 80px #0008;backdrop-filter:blur(18px)}
 #intro h1{font-size:32px;letter-spacing:.3px;margin:0 0 8px;text-shadow:0 4px 22px #ff6b9a66}
 #intro p{opacity:.85;margin:0 0 18px;line-height:1.7}
@@ -104,16 +106,25 @@ function rs(){R.setSize(innerWidth,innerHeight);cam.aspect=innerWidth/innerHeigh
 addEventListener('resize',rs);rs();
 const M=(c,e)=>new THREE.MeshStandardMaterial({color:c,roughness:.7,emissive:e||0,emissiveIntensity:e?1:0});
 const add=(geo,mat,x,y,z,p)=>{const m=new THREE.Mesh(geo,mat);m.position.set(x,y,z);(p||S).add(m);return m};
-// Original night rooftop environment artwork, authored for this scene.
-const skyMat=new THREE.MeshBasicMaterial({map:null,depthWrite:false,fog:false,side:THREE.DoubleSide});
-new THREE.TextureLoader().load('rooftop-night.webp',tex=>{
-  tex.encoding=THREE.sRGBEncoding;
-  skyMat.map=tex;skyMat.needsUpdate=true;
-});
-const skyBack=new THREE.Mesh(new THREE.PlaneGeometry(52,29.25),skyMat);
-skyBack.position.set(0,5.2,-24);S.add(skyBack);
-const skyFront=new THREE.Mesh(new THREE.PlaneGeometry(52,29.25),skyMat);
-skyFront.position.set(0,5.2,24);skyFront.rotation.y=Math.PI;S.add(skyFront);
+// Procedural night panorama: generated locally with canvas; no rooftop photo or external image.
+function makeNightSky(){
+  const c=document.createElement('canvas');c.width=2048;c.height=1024;const x=c.getContext('2d');
+  const sky=x.createLinearGradient(0,0,0,1024);sky.addColorStop(0,'#080d27');sky.addColorStop(.52,'#211638');sky.addColorStop(1,'#63304d');x.fillStyle=sky;x.fillRect(0,0,c.width,c.height);
+  const glow=x.createRadialGradient(1030,390,15,1030,390,520);glow.addColorStop(0,'rgba(238,150,190,.25)');glow.addColorStop(1,'rgba(238,150,190,0)');x.fillStyle=glow;x.fillRect(0,0,c.width,c.height);
+  // Moon and soft halo
+  const halo=x.createRadialGradient(1480,235,20,1480,235,170);halo.addColorStop(0,'rgba(255,225,235,.22)');halo.addColorStop(1,'rgba(255,225,235,0)');x.fillStyle=halo;x.fillRect(0,0,c.width,c.height);
+  x.beginPath();x.arc(1480,235,54,0,Math.PI*2);x.fillStyle='#fff0e8';x.shadowColor='#ffd6e8';x.shadowBlur=45;x.fill();x.shadowBlur=0;
+  // Stars
+  let seed=8241;const rnd=()=>{seed=(seed*16807)%2147483647;return(seed-1)/2147483646};
+  for(let i=0;i<330;i++){const sx=rnd()*c.width,sy=rnd()*690,r=0.7+rnd()*2.1;x.beginPath();x.arc(sx,sy,r,0,Math.PI*2);x.fillStyle=`rgba(255,239,247,${.25+rnd()*.65})`;x.fill()}
+  // Distant city silhouette with warm windows
+  let bx=0;while(bx<c.width){const w=35+rnd()*75,h=95+rnd()*190,top=825-h;x.fillStyle=rnd()>.5?'#11152d':'#17152f';x.fillRect(bx,top,w,h);for(let wy=top+18;wy<815;wy+=23)for(let wx=bx+9;wx<bx+w-5;wx+=17)if(rnd()>.52){x.fillStyle=rnd()>.25?'rgba(255,190,123,.7)':'rgba(171,177,255,.5)';x.fillRect(wx,wy,5,8)}bx+=w+4}
+  const haze=x.createLinearGradient(0,760,0,930);haze.addColorStop(0,'rgba(238,132,164,0)');haze.addColorStop(1,'rgba(238,132,164,.18)');x.fillStyle=haze;x.fillRect(0,740,c.width,220);
+  const t=new THREE.CanvasTexture(c);t.encoding=THREE.sRGBEncoding;return t;
+}
+const skyMat=new THREE.MeshBasicMaterial({map:makeNightSky(),depthWrite:false,fog:false,side:THREE.DoubleSide});
+const skyBack=new THREE.Mesh(new THREE.PlaneGeometry(52,29.25),skyMat);skyBack.position.set(0,5.2,-24);S.add(skyBack);
+const skyFront=new THREE.Mesh(new THREE.PlaneGeometry(52,29.25),skyMat);skyFront.position.set(0,5.2,24);skyFront.rotation.y=Math.PI;S.add(skyFront);
 S.add(new THREE.HemisphereLight(0xaaa8e8,0x21172f,0.62));
 S.add(new THREE.AmbientLight(0x5a4c86,.22));
 const moonL=new THREE.DirectionalLight(0xaaa5ff,0.58);moonL.position.set(-5,9,-6);moonL.castShadow=false;S.add(moonL);
