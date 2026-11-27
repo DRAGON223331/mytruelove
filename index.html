@@ -157,6 +157,30 @@ add(new THREE.CylinderGeometry(.88,1.0,.45,40,1,true),new THREE.MeshStandardMate
 const gl=new THREE.MeshStandardMaterial({color:0xffffff,transparent:true,opacity:.3,roughness:.05,metalness:.2});
 [1,-1].forEach(sd=>{const x=.62,z=sd*.18;add(new THREE.CylinderGeometry(.05,.03,.1,14),gl,x,1.03,z);add(new THREE.CylinderGeometry(.045,.03,.05,14),M(0x7a0f2e),x,1.0,z);add(new THREE.CylinderGeometry(.007,.007,.06,6),gl,x,.96,z);add(new THREE.CylinderGeometry(.035,.035,.006,14),gl,x,.93,z)});
 for(let sd=-1;sd<=1;sd+=2)for(let i=0;i<7;i++){const x=-6+i*2,z=sd*7.1;add(new THREE.CylinderGeometry(.22,.17,.35,12),M(0x6a3b24),x,.17,z);add(new THREE.SphereGeometry(.3,10,10),M(0x1f5a32),x,.55,z);for(let k=0;k<3;k++)add(new THREE.SphereGeometry(.07,8,8),M(0xff7aa8,0x551133),x+(k-1)*.17,.72+k%2*.08,z+.12)}
+// Warm hanging-light pergola: four solid posts, connected beams, curved cables and 3D pendant lamps.
+const wood=M(0x392638),metal=M(0x28243d),wire=M(0x171426);
+for(const x of [-7.1,7.1])for(const z of [-6.9,6.9]){
+  add(new THREE.CylinderGeometry(.13,.17,5.1,12),wood,x,2.4,z);
+  add(new THREE.CylinderGeometry(.22,.22,.12,16),metal,x,.08,z);
+  add(new THREE.BoxGeometry(.34,.12,.34),M(0x594052),x,4.88,z);
+}
+add(new THREE.BoxGeometry(14.5,.22,.28),wood,0,5.02,-6.9);
+add(new THREE.BoxGeometry(14.5,.22,.28),wood,0,5.02,6.9);
+add(new THREE.BoxGeometry(.28,.22,13.8),wood,-7.1,5.02,0);
+add(new THREE.BoxGeometry(.28,.22,13.8),wood,7.1,5.02,0);
+// Two rows of gently sagging overhead cables with hanging warm bulbs.
+function cable(a,b,sag){const curve=new THREE.QuadraticBezierCurve3(new THREE.Vector3(...a),new THREE.Vector3((a[0]+b[0])/2,Math.min(a[1],b[1])-sag,(a[2]+b[2])/2),new THREE.Vector3(...b));const mesh=new THREE.Mesh(new THREE.TubeGeometry(curve,40,.018,6,false),wire);S.add(mesh)}
+for(const z of [-4.7,0,4.7]){
+  cable([-6.7,4.95,z],[6.7,4.95,z],.7);
+  for(let i=0;i<7;i++){
+    const x=-5.8+i*1.93,y=4.95-.7*(1-Math.pow(x/6.7,2));
+    add(new THREE.CylinderGeometry(.018,.018,.28,8),metal,x,y-.14,z);
+    add(new THREE.CylinderGeometry(.12,.17,.09,16),M(0x4a3442),x,y-.32,z);
+    const bulb=add(new THREE.SphereGeometry(.105,16,12),new THREE.MeshStandardMaterial({color:0xffe7b2,emissive:0xffbd68,emissiveIntensity:1.8,roughness:.2}),x,y-.45,z);
+    const lamp=new THREE.PointLight(0xffc879,.34,5);lamp.position.set(x,y-.5,z);S.add(lamp);
+    const halo=glow(x,y-.45,z,.62);halo.material.opacity=.58;
+  }
+}
 const dg=new THREE.BufferGeometry(),dp=new Float32Array(105);for(let i=0;i<35;i++){dp[i*3]=Math.random()*8-4;dp[i*3+1]=Math.random()*4;dp[i*3+2]=Math.random()*8-4}
 dg.setAttribute('position',new THREE.BufferAttribute(dp,3));S.add(new THREE.Points(dg,new THREE.PointsMaterial({color:0xffc98a,size:.05,transparent:true,opacity:.38,depthWrite:false})));
 function avatar(color,girl,hair,skin,kind){
@@ -263,9 +287,11 @@ function npcTable(x,z){
     add(new THREE.BoxGeometry(.6,.08,.6),M(0x4a2c1c),x,.5,z+s*1.15);
   });
 }
-// Keep the date scene focused on the two main characters.
+// Restore the surrounding guests: occupied cafe tables plus a few slowly strolling visitors.
 function mkWalker(x0,x1,z,sp,dir){const av=avatar(pick(CL),Math.random()<.5,pick(HR),pick(SK));av.position.set(dir>0?x0:x1,0,z);walkers.push({av,legs:addLegs(av),x0,x1,sp,dir})}
-// No roaming background NPCs: avoids characters popping into the camera edges.
+// Small occupied tables sit around the date area without blocking the central couple.
+npcTable(-5.15,-4.25);npcTable(5.15,-4.25);npcTable(-5.15,4.25);npcTable(5.15,4.25);
+mkWalker(-6.2,6.2,-5.8,.34,1);mkWalker(-6.2,6.2,5.8,.28,-1);
 /* waiter */
 const HOME=new THREE.Vector3(3.8,0,-.5);aWt.position.copy(HOME);aWt.rotation.y=-Math.PI/2;const wLegs=addLegs(aWt);
 let wState='idle',wTarget=null,wJob=null,jobs=[],wUntil=0;
