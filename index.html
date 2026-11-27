@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>ديت يارا 💕</title>
 <style>
-:root{color-scheme:dark;--bg:#0b0a1a;--fg:#fff3f6;--pink:#ff6b9a;--glass:rgba(20,12,34,.72);box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+:root{color-scheme:dark;--bg:#090817;--fg:#fff5f8;--pink:#f27ba7;--glass:rgba(18,13,34,.78);box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
 html,body{height:100%;margin:0;background:var(--bg);color:var(--fg);font-family:Tahoma,"Segoe UI",Arial,sans-serif;overflow:hidden}
 #c{position:fixed;inset:0;width:100%;height:100%;display:block}
 .b,.tag{position:fixed;transform:translate(-50%,-100%);pointer-events:none;text-align:center}
@@ -14,10 +14,10 @@ html,body{height:100%;margin:0;background:var(--bg);color:var(--fg);font-family:
 #hud{position:fixed;top:calc(8px + env(safe-area-inset-top,0px));left:0;right:0;display:flex;justify-content:space-between;gap:8px;padding:0 10px;pointer-events:none}
 #hud>*{pointer-events:auto}
 #status{background:linear-gradient(135deg,#24152fe8,#10101fe8);border:1px solid #ffffff20;padding:8px 14px;border-radius:16px;font-size:13px;box-shadow:0 8px 24px #0005;backdrop-filter:blur(14px)}
-.ic{background:linear-gradient(145deg,#34203fe8,#171526e8);border:1px solid #ffffff24;color:var(--fg);border-radius:14px;padding:7px 11px;font-size:18px;cursor:pointer;box-shadow:0 6px 18px #0005;backdrop-filter:blur(12px)}
+.ic{background:linear-gradient(145deg,#382345ed,#171329ed);border:1px solid #ffffff24;color:var(--fg);border-radius:14px;padding:7px 11px;font-size:18px;cursor:pointer;box-shadow:0 6px 18px #0005;backdrop-filter:blur(12px)}
 #bar{position:fixed;bottom:calc(10px + env(safe-area-inset-bottom,0px));left:10px;right:10px;display:flex;gap:6px}
 #bar input{flex:1;min-width:0;border:1px solid #ffffff25;border-radius:17px;padding:12px 14px;font-size:16px;background:#151222d9;color:var(--fg);outline:none;box-shadow:0 8px 24px #0005;backdrop-filter:blur(14px)}
-#bar button{border:1px solid #ffffff24;border-radius:16px;padding:0 14px;font-size:20px;background:linear-gradient(145deg,#ff82aa,#c83f76);color:#fff;cursor:pointer;box-shadow:0 8px 20px #0005}
+#bar button{border:1px solid #ffffff24;border-radius:16px;padding:0 14px;font-size:20px;background:linear-gradient(145deg,#f69ab9,#b94d7b);color:#fff;cursor:pointer;box-shadow:0 8px 20px #0005}
 #bar button.g{background:var(--glass)}
 #menu{position:fixed;bottom:calc(70px + env(safe-area-inset-bottom,0px));left:10px;right:10px;background:linear-gradient(145deg,#25162feF,#10101feF);border:1px solid #ffffff24;box-shadow:0 16px 40px #0008;backdrop-filter:blur(18px);border-radius:20px;padding:14px;display:none}
 #menu h3{margin:0 0 8px;font-size:15px}
@@ -33,12 +33,15 @@ html,body{height:100%;margin:0;background:var(--bg);color:var(--fg);font-family:
 #hint{position:fixed;top:calc(52px + env(safe-area-inset-top,0px));left:50%;transform:translateX(-50%);background:var(--glass);padding:5px 12px;border-radius:12px;font-size:12px;display:none;pointer-events:none;text-align:center;width:max-content;max-width:92vw;opacity:.85}
 .hid{display:none!important}
 #bar{justify-content:center}
-#intro{position:fixed;inset:0;background:linear-gradient(180deg,rgba(13,8,27,.38),rgba(8,7,20,.88)),url('date-cover.webp') center/cover no-repeat;display:flex;align-items:center;justify-content:center;z-index:9;text-align:center;padding:20px}
+#intro{position:fixed;inset:0;background:linear-gradient(180deg,rgba(13,8,27,.30),rgba(8,7,20,.86)),url('rooftop-night.webp') center/cover no-repeat;display:flex;align-items:center;justify-content:center;z-index:9;text-align:center;padding:20px}
 #intro div{max-width:360px;padding:28px 24px;border:1px solid #ffffff28;border-radius:26px;background:linear-gradient(145deg,#ffffff17,#ffffff08);box-shadow:0 24px 80px #0008;backdrop-filter:blur(18px)}
 #intro h1{font-size:32px;letter-spacing:.3px;margin:0 0 8px;text-shadow:0 4px 22px #ff6b9a66}
 #intro p{opacity:.85;margin:0 0 18px;line-height:1.7}
 #intro input{width:100%;box-sizing:border-box;border:0;border-radius:14px;padding:13px;font-size:17px;text-align:center;background:#ffffff1c;color:var(--fg);margin-bottom:12px}
 #intro button{border:0;border-radius:14px;padding:13px 18px;font-size:16px;margin:4px;background:var(--pink);color:#fff;cursor:pointer}
+#c{filter:saturate(1.08) contrast(1.035)}
+body:after{content:"";position:fixed;inset:0;pointer-events:none;z-index:1;background:radial-gradient(ellipse at 50% 48%,transparent 45%,rgba(7,5,20,.24) 100%)}
+#hud,#bar,#menu,#emo,#hint,#toast,#intro,.b,.tag{z-index:3}
 </style>
 </head>
 <body>
@@ -94,36 +97,30 @@ $('cr').onclick=()=>{crowdOn=!crowdOn;if(crowdG)crowdG.gain.value=crowdOn?.14:0;
 
 /* ---------- 3D ---------- */
 const cv=$('c'),LOW_POWER=(navigator.hardwareConcurrency&&navigator.hardwareConcurrency<=4)||/Android|iPhone|iPad/i.test(navigator.userAgent),R=new THREE.WebGLRenderer({canvas:cv,antialias:!LOW_POWER,powerPreference:'high-performance',stencil:false,depth:true});
-R.setPixelRatio(Math.min(devicePixelRatio,LOW_POWER?1:1.35));R.outputEncoding=THREE.sRGBEncoding;R.toneMapping=THREE.ACESFilmicToneMapping;R.toneMappingExposure=0.76;R.shadowMap.enabled=false;
-const S=new THREE.Scene();S.background=new THREE.Color(0x3b245b);S.fog=new THREE.Fog(0x39204f,24,68);
+R.setPixelRatio(Math.min(devicePixelRatio,LOW_POWER?1:1.35));R.outputEncoding=THREE.sRGBEncoding;R.toneMapping=THREE.ACESFilmicToneMapping;R.toneMappingExposure=0.92;R.shadowMap.enabled=false;
+const S=new THREE.Scene();S.background=new THREE.Color(0x100d29);S.fog=new THREE.Fog(0x17122f,32,90);
 const cam=new THREE.PerspectiveCamera(55,1,.1,100);
 function rs(){R.setSize(innerWidth,innerHeight);cam.aspect=innerWidth/innerHeight;cam.fov=innerWidth<innerHeight?70:55;cam.updateProjectionMatrix()}
 addEventListener('resize',rs);rs();
 const M=(c,e)=>new THREE.MeshStandardMaterial({color:c,roughness:.7,emissive:e||0,emissiveIntensity:e?1:0});
 const add=(geo,mat,x,y,z,p)=>{const m=new THREE.Mesh(geo,mat);m.position.set(x,y,z);(p||S).add(m);return m};
-// Sunset rooftop panorama generated for this game; loaded locally for offline play.
-new THREE.TextureLoader().load('rooftop-sunset.webp',tex=>{
- const img=tex.image,night=document.createElement('canvas');night.width=img.width;night.height=img.height;
- const cx=night.getContext('2d');cx.drawImage(img,0,0);
- // Convert the sunset panorama into a believable late-night city view without losing its detail.
- cx.fillStyle='rgba(13,12,39,.66)';cx.fillRect(0,0,night.width,night.height);
- const grad=cx.createLinearGradient(0,0,0,night.height);
- grad.addColorStop(0,'rgba(17,20,58,.34)');grad.addColorStop(.55,'rgba(23,18,55,.12)');grad.addColorStop(1,'rgba(8,10,28,.48)');
- cx.fillStyle=grad;cx.fillRect(0,0,night.width,night.height);
- const nt=new THREE.CanvasTexture(night);nt.encoding=THREE.sRGBEncoding;
- const sky=new THREE.Mesh(new THREE.PlaneGeometry(52,29.25),new THREE.MeshBasicMaterial({map:nt,depthWrite:false,fog:false}));
- sky.position.set(0,5.2,-24);S.add(sky);
- // A small moon sits in the distance, not over the playable rooftop.
- const moon=new THREE.Mesh(new THREE.SphereGeometry(.72,24,24),new THREE.MeshBasicMaterial({color:0xe9e5ff,fog:false}));
- moon.position.set(-10,11.8,-23.75);S.add(moon);
+// Original night rooftop environment artwork, authored for this scene.
+const skyMat=new THREE.MeshBasicMaterial({map:null,depthWrite:false,fog:false,side:THREE.DoubleSide});
+new THREE.TextureLoader().load('rooftop-night.webp',tex=>{
+  tex.encoding=THREE.sRGBEncoding;
+  skyMat.map=tex;skyMat.needsUpdate=true;
 });
-S.add(new THREE.HemisphereLight(0x9b9bc9,0x211b32,0.48));
-S.add(new THREE.AmbientLight(0x45436f,.16));
-const moonL=new THREE.DirectionalLight(0x9c9bcf,0.42);moonL.position.set(-5,9,-6);moonL.castShadow=false;S.add(moonL);
-const warmFill=new THREE.PointLight(0xd65d9a,.24,18);warmFill.position.set(-4,3,1);S.add(warmFill);
-const coolFill=new THREE.PointLight(0x7770cf,.18,18);coolFill.position.set(4,4,-5);S.add(coolFill);
-const candleL=new THREE.PointLight(0xffa34d,.24,5);candleL.position.set(0,1.4,0);candleL.castShadow=false;S.add(candleL);
-add(new THREE.BoxGeometry(16,.3,16),new THREE.MeshStandardMaterial({map:(()=>{const c=document.createElement('canvas');c.width=c.height=256;const x=c.getContext('2d');x.fillStyle='#4a2c1a';x.fillRect(0,0,256,256);for(let i=0;i<8;i++){x.fillStyle='hsl(25,'+(35+Math.random()*12)+'%,'+(17+Math.random()*10)+'%)';x.fillRect(i*32+1,0,30,256);for(let k=0;k<30;k++){x.fillStyle='rgba(0,0,0,.09)';x.fillRect(i*32+Math.random()*30,Math.random()*256,1,20+Math.random()*40)}}const t=new THREE.CanvasTexture(c);t.wrapS=t.wrapT=THREE.RepeatWrapping;t.repeat.set(5,5);return t})(),roughness:.5,metalness:.08}),0,-.15,0);
+const skyBack=new THREE.Mesh(new THREE.PlaneGeometry(52,29.25),skyMat);
+skyBack.position.set(0,5.2,-24);S.add(skyBack);
+const skyFront=new THREE.Mesh(new THREE.PlaneGeometry(52,29.25),skyMat);
+skyFront.position.set(0,5.2,24);skyFront.rotation.y=Math.PI;S.add(skyFront);
+S.add(new THREE.HemisphereLight(0xaaa8e8,0x21172f,0.62));
+S.add(new THREE.AmbientLight(0x5a4c86,.22));
+const moonL=new THREE.DirectionalLight(0xaaa5ff,0.58);moonL.position.set(-5,9,-6);moonL.castShadow=false;S.add(moonL);
+const warmFill=new THREE.PointLight(0xd65d9a,.42,20);warmFill.position.set(-4,3,1);S.add(warmFill);
+const coolFill=new THREE.PointLight(0x7770cf,.32,20);coolFill.position.set(4,4,-5);S.add(coolFill);
+const candleL=new THREE.PointLight(0xffa34d,.38,5);candleL.position.set(0,1.4,0);candleL.castShadow=false;S.add(candleL);
+add(new THREE.BoxGeometry(16,.3,16),new THREE.MeshStandardMaterial({map:(()=>{const c=document.createElement('canvas');c.width=c.height=256;const x=c.getContext('2d');x.fillStyle='#34202a';x.fillRect(0,0,256,256);for(let i=0;i<8;i++){x.fillStyle='hsl(20,'+(28+Math.random()*12)+'%,'+(12+Math.random()*8)+'%)';x.fillRect(i*32+1,0,30,256);for(let k=0;k<30;k++){x.fillStyle='rgba(0,0,0,.09)';x.fillRect(i*32+Math.random()*30,Math.random()*256,1,20+Math.random()*40)}}const t=new THREE.CanvasTexture(c);t.wrapS=t.wrapT=THREE.RepeatWrapping;t.repeat.set(5,5);return t})(),roughness:.72,metalness:.02}),0,-.15,0);
 add(new THREE.BoxGeometry(16,.9,.15),M(0x20202e),0,.45,-7.5);add(new THREE.BoxGeometry(16,.9,.15),M(0x20202e),0,.45,7.5);
 add(new THREE.BoxGeometry(.15,.9,16),M(0x20202e),-8,.45,0);add(new THREE.BoxGeometry(.15,.9,16),M(0x20202e),8,.45,0);
 // Distant skyline is painted into the night panorama; no foreground blocks.
@@ -134,9 +131,12 @@ add(new THREE.BoxGeometry(.15,.9,16),M(0x20202e),-8,.45,0);add(new THREE.BoxGeom
 
 for(let i=0;i<15;i++){const x=-6.5+i*.93;add(new THREE.SphereGeometry(.07,8,8),new THREE.MeshBasicMaterial({color:0xffcf70}),x,3.5-.45*Math.sin(i/14*Math.PI),-1)}
 // table
-add(new THREE.CylinderGeometry(.85,.85,.06,32),M(0xf4e8da),0,.9,0);
-add(new THREE.CylinderGeometry(.08,.08,.9,12),M(0x2a1a12),0,.45,0);
-add(new THREE.CylinderGeometry(.35,.35,.04,20),M(0x8e1b3a),0,.94,0);
+add(new THREE.CylinderGeometry(.92,.92,.075,48),M(0xeadccf),0,.9,0);
+add(new THREE.TorusGeometry(.91,.018,10,64),M(0xc18b65),0,.94,0).rotation.x=Math.PI/2;
+add(new THREE.CylinderGeometry(.09,.14,.88,20),M(0x35202a),0,.45,0);
+add(new THREE.CylinderGeometry(.48,.52,.06,32),M(0x35202a),0,.08,0);
+add(new THREE.CylinderGeometry(.43,.43,.025,48),M(0x9b416a),0,.955,0);
+add(new THREE.TorusGeometry(.42,.012,8,48),M(0xf0b9c9),0,.97,0).rotation.x=Math.PI/2;
 add(new THREE.CylinderGeometry(.05,.05,.22,12),M(0xfff4dd),0,1.05,0);
 const flame=add(new THREE.SphereGeometry(.035,8,8),new THREE.MeshBasicMaterial({color:0xffc96b}),0,1.2,0);
 function chair(z,s){add(new THREE.BoxGeometry(.7,.08,.7),M(0x4a2c1c),0,.5,z);add(new THREE.BoxGeometry(.7,.8,.08),M(0x4a2c1c),0,.95,z+s*.35);
@@ -430,7 +430,7 @@ const clock=new THREE.Clock();
 let lastFrame=0,frameInterval=LOW_POWER?1000/30:1000/50,raf=0;
 function loop(nowFrame){
   raf=requestAnimationFrame(loop);if(document.hidden)return;if(nowFrame-lastFrame<frameInterval)return;lastFrame=nowFrame;const dt=Math.min(clock.getDelta(),.05),t=clock.elapsedTime,now=performance.now();
-  flame.scale.setScalar(1+.15*Math.sin(t*12));candleL.intensity=.52+.08*Math.sin(t*9+Math.sin(t*3))+flare*.25;
+  flame.scale.setScalar(1+.15*Math.sin(t*12));candleL.intensity=.34+.045*Math.sin(t*9+Math.sin(t*3))+flare*.18;
   const s=sideOf(me.role);
   cam.rotation.order='YXZ';cam.position.set(Math.sin(t*.3)*.015,1.72+Math.sin(t*.6)*.01,s*1.42);cam.rotation.set(pitch,(s===1?0:Math.PI)+yaw,0);
   const bk=Math.floor(Date.now()/70000);if(bk!==lastBk){lastBk=bk;if($('intro').style.display==='none'){starT=0;toast('🌠 نجمة بتعدي! بصوا فوق واتمنوا أمنية',5000)}}
