@@ -1,32 +1,22 @@
-Yara Date — Temporary Peer-to-Peer Multiplayer
+Yara Date — BeingWatched-style Multiplayer Sync
 
-This build adds a temporary peer-to-peer room system. It does NOT use Supabase, Firebase, or a persistent database.
+هذه النسخة تطبق نفس مبدأ ظهور اللاعبين الموجود في BeingWatched:
+- PeerJS DataConnection مباشر بين صاحب الغرفة واللاعب المنضم.
+- تبادل حالة اللاعب (presence) بشكل مستمر بمعدل يقارب 30 تحديث/ثانية.
+- إرسال الاسم والدور والموقع واتجاه الجسم وحالة الحركة ومسك اليد والرقص.
+- استقبال حالة الطرف الآخر وتحديث شخصية 3D الموجودة داخل نفس مشهد Three.js مع interpolation للحركة.
+- مصافحة اتصال hello/helloAck وإقرار استلام تحديثات presence.
+- إخفاء الشخصية البعيدة عند انقطاع التحديثات لفترة طويلة.
+- لا توجد قاعدة بيانات دائمة.
 
-How to play together:
-1. Deploy the contents of this folder to your Vercel project (keep index.html and date-cover.webp together).
-2. Both players open the same Vercel URL in a modern browser.
-3. Player one enters a name and presses “إنشاء غرفة” with the correct character role.
-4. Share the 6-character room code shown on screen with player two.
-5. Player two enters their name and the code, then presses “دخول بالكود”.
-6. Once connected, both players appear in the same date session. Keep both pages open.
+النشر:
+1) ارفع محتويات هذا المجلد إلى مشروع Vercel نفسه.
+2) تأكد أن index.html في جذر المشروع.
+3) نفّذ Deploy جديد.
+4) افتح الرابط نفسه على الجهازين، واستخدموا نفس كود الغرفة.
+5) حدّثوا الصفحتين تحديثًا كاملًا بعد النشر.
 
-Networking:
-- PeerJS uses its public signaling broker only to establish the connection.
-- Gameplay data, chat, orders, gestures, hand-holding state and voice signaling are sent over a direct WebRTC peer connection.
-- No persistent room records or player accounts are stored by this game.
-- Both players need an internet connection. Some restrictive networks may block peer-to-peer WebRTC; if so, try another network/browser.
-- Voice chat requires microphone permission and HTTPS (Vercel provides HTTPS).
-
-Included game features:
-- Waiter service, menu and food delivery.
-- Character reactions, chat, gestures, slow dance and table hand-holding.
-- Performance presets, cinematic camera, screenshots, night/sunset, rain and shooting stars.
-- Temporary shared room and peer-to-peer synchronization.
-
-Controls:
-- ✨ opens enhancements.
-- 🌧️ toggles rain; 🌙 changes ambience.
-- ⚙️ cycles performance presets; 📸 saves a screenshot.
-- 💃 starts a slow dance; 🤝 toggles hand-holding.
-- 🚶 enables WASD roaming; 🌠 triggers a shooting star.
-- 🎙️ enables voice chat after microphone permission.
+مهم:
+- يجب أن يستخدم اللاعبان نفس إصدار اللعبة (NET_PROTOCOL=3).
+- الاتصال المباشر يعتمد على PeerJS signaling وخوادم STUN العامة؛ بعض الشبكات/NAT قد تمنع الاتصال المباشر.
+- لم يتم إجراء اختبار حي بين جهازين في هذه البيئة؛ تم فحص صياغة JavaScript فقط.

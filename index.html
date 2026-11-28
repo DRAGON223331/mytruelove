@@ -70,7 +70,8 @@ body:after{content:"";position:fixed;inset:0;pointer-events:none;z-index:1;backg
 const $=id=>document.getElementById(id);
 const MENU=[["🍕 بيتزا",0xd9822b,'p'],["🍝 باستا",0xf2d27a,'p'],["🥩 ستيك",0x7a3b2a,'p'],["🍰 كيك",0xff9ec0,'c'],["🍷 عصير توت",0x8e1750,'u'],["☕ قهوة",0x4b2c1b,'u'],["🍓 فراولة",0xe0203c,'p'],["🌹 وردة",0xd40f3a,'r']];
 let me={name:'',role:'he'},room=null,partner=null,mine={},ac=null,musicOn=true,crowdOn=true,musicG,crowdG,dict=null;
-let p2pPeer=null,p2pConn=null,p2pCode='',remotePresence=null,roomEvents={},lastNetSync=0;
+let p2pPeer=null,p2pConn=null,p2pCode='',remotePresence=null,roomEvents={},lastNetSync=0,netSeq=0,lastRemoteSeq=-1,lastRemoteSeen=0;
+const NET_PROTOCOL=3;
 
 /* ---------- AUDIO (مولّد صوت داخلي، مجاني بالكامل) ---------- */
 function audioInit(){
@@ -290,6 +291,8 @@ function avatar(color,girl,hair,skin,kind){
 }
 const SEAT={he:{z:1.5,ry:Math.PI},she:{z:-1.5,ry:0}};
 const aMe=avatar(0x26385e,false,0x2a1a10,0xf1c9a5,'man'),aHer=avatar(0xc95e7e,true,0x21151d,0xf1c9a5,'woman'),aWt=avatar(0xf5f5f5,false,0x17151a,0xf1c9a5,'waiter');
+// The local player is first-person; show the opposite-role avatar as the remote player.
+let selfAvatar=aMe,otherAvatar=aHer,remoteTarget=null,remoteMoving=false,remoteDanceUntil=0;
 aWt.visible=true;
 // A small pair of joined hands rests visibly on the tabletop when the couple chooses the gesture.
 const tableHands=new THREE.Group();tableHands.position.set(0,1.015,.18);tableHands.visible=false;S.add(tableHands);
@@ -362,48 +365,116 @@ function place(el,obj,dy){v.set(obj.position.x,dy,obj.position.z).project(cam);
   const ok=v.z<1;el.style.left=((v.x+1)/2*innerWidth)+'px';el.style.top=((1-v.y)/2*innerHeight)+'px';return ok}
 /* ---------- network ---------- */
 const st=$('status');
-function pub(p){Object.assign(mine,p);if(room)room.presence(mine).catch(()=>{})}
-function notifyRoomPeers(){if(!room)return;const peers=[{isMe:true,peer:p2pPeer&&p2pPeer.id,presence:mine}];if(remotePresence&&p2pConn)peers.push({isMe:false,peer:p2pConn.peer,presence:remotePresence,updatedAt:Date.now()});roomEvents.peers&&roomEvents.peers({peers});}
-function sendP2P(packet){if(p2pConn&&p2pConn.open){try{p2pConn.send(packet)}catch(e){}}}
-function attachP2PConnection(conn){p2pConn=conn;conn.on('open',()=>{st.textContent='💞 اتصلتوا! نفس العالم بقى';sendP2P({type:'presence',presence:mine});notifyRoomPeers();toast('💕 اتوصلتوا في نفس العالم!',3500)});conn.on('data',packet=>{if(!packet)return;if(packet.type==='presence'){remotePresence=packet.presence||{};notifyRoomPeers()}else if(packet.type==='event'){(roomEvents[packet.name]||[]).forEach(fn=>fn({isMe:false,data:packet.data}))}});conn.on('close',()=>{remotePresence=null;p2pConn=null;notifyRoomPeers();st.textContent='⏳ الاتصال اتقطع — مستني رجوع الطرف التاني'});conn.on('error',()=>{st.textContent='⚠️ حصلت مشكلة في الاتصال'});}
+function pub(p){Object.assign(mine,p);mine.updatedAt=Date.now();if(room)room.presence(mine).catch(()=>{})}
+function notifyRoomPeers(){if(!room)return;const peers=[{isMe:true,peer:p2pPeer&&p2pPeer.id,presence:mine}];if(remotePresence&&p2pConn)peers.push({isMe:false,peer:p2pConn.peer,presence:remotePresence,updatedAt:lastRemoteSeen});roomEvents.peers&&roomEvents.peers({peers});}
+function sendP2P(packet){if(p2pConn&&p2pConn.open){try{p2pConn.send(packet)}catch(e){st.textContent='⚠️ تعذر إرسال تحديث اللاعب'}}}
+function sendFullState(){
+  if(!room||!p2pConn||!p2pConn.open)return;
+  mine.seq=++netSeq;mine.protocol=NET_PROTOCOL;mine.app='yara-date';
+  mine.name=me.name;mine.role=me.role;mine.freeWalk=!!freeWalk;
+  mine.x=+(freeWalk?cam.position.x:0).toFixed(3);
+  mine.y=0;
+  mine.z=+(freeWalk?cam.position.z:SEAT[me.role].z).toFixed(3);
+  mine.bodyYaw=+(freeWalk?cam.rotation.y:SEAT[me.role].ry).toFixed(3);
+  mine.moving=!!(freeWalk&&(walkKeys.KeyW||walkKeys.KeyA||walkKeys.KeyS||walkKeys.KeyD));
+  mine.yaw=+yaw.toFixed(3);mine.pitch=+pitch.toFixed(3);
+  mine.holdingHands=!!holdingHands;
+  mine.danceUntil=Date.now()+Math.max(0,dancingUntil-performance.now());
+  mine.sentAt=Date.now();
+  sendP2P({type:'presence',presence:{...mine}});
+}
+function acceptRemotePresence(p){
+  if(!p||p.app!=='yara-date'||p.protocol!==NET_PROTOCOL||!p.name)return false;
+  if(Number.isFinite(p.seq)&&p.seq<=lastRemoteSeq)return false;
+  if(Number.isFinite(p.seq))lastRemoteSeq=p.seq;
+  remotePresence={...p};lastRemoteSeen=Date.now();
+  notifyRoomPeers();
+  return true;
+}
+function attachP2PConnection(conn){
+  if(p2pConn&&p2pConn!==conn&&p2pConn.open){conn.close();return;}
+  p2pConn=conn;
+  conn.on('open',()=>{
+    st.textContent='💞 الاتصال المباشر شغال — جاري مزامنة اللاعبين';
+    sendP2P({type:'hello',protocol:NET_PROTOCOL,room:p2pCode,name:me.name,role:me.role,presence:{...mine}});
+    sendFullState();notifyRoomPeers();
+    toast('💕 الاتصال اتفتح، بنزامن اللاعبين في نفس العالم',3000);
+  });
+  conn.on('data',packet=>{
+    if(!packet||typeof packet!=='object')return;
+    if(packet.type==='hello'){
+      if(packet.protocol!==NET_PROTOCOL){st.textContent='⚠️ لازم ترفعوا نفس إصدار اللعبة عندكم';return;}
+      if(packet.presence)acceptRemotePresence(packet.presence);
+      sendP2P({type:'helloAck',protocol:NET_PROTOCOL,peer:me.name});
+      sendFullState();return;
+    }
+    if(packet.type==='helloAck'){
+      if(packet.protocol!==NET_PROTOCOL){st.textContent='⚠️ إصدار اللعبة مختلف';return;}
+      sendFullState();return;
+    }
+    if(packet.type==='presence'){
+      if(acceptRemotePresence(packet.presence))sendP2P({type:'presenceAck',seq:packet.presence.seq});
+    }else if(packet.type==='presenceAck'){
+      // Acknowledgement confirms that the other client is receiving live player states.
+      if(remotePresence)st.textContent='💞 '+String(remotePresence.name).slice(0,14)+' معاك — اللاعبان متزامنان';
+    }else if(packet.type==='event'){
+      (roomEvents[packet.name]||[]).forEach(fn=>fn({isMe:false,data:packet.data}));
+    }
+  });
+  conn.on('close',()=>{if(p2pConn===conn){remotePresence=null;remoteTarget=null;p2pConn=null;lastRemoteSeq=-1;notifyRoomPeers();st.textContent='⏳ الاتصال اتقطع — اعملوا دخول تاني بنفس كود الغرفة';}});
+  conn.on('error',()=>{st.textContent='⚠️ مشكلة في اتصال اللاعبين؛ جرّبوا شبكة مختلفة'});
+}
 async function setupP2P(mode){
-  if(!window.Peer){throw new Error('PeerJS لم يتم تحميله')}
+  if(!window.Peer)throw new Error('مكتبة الاتصال لم يتم تحميلها');
   return new Promise((resolve,reject)=>{
-    const opts={debug:0};
+    let settled=false;const done=()=>{if(!settled){settled=true;resolve()}};const fail=e=>{if(!settled){settled=true;reject(e)}};
+    const opts={debug:0,config:{iceServers:[{urls:'stun:stun.l.google.com:19302'},{urls:'stun:stun1.l.google.com:19302'}]}};
     if(mode==='create'){
-      p2pCode=Math.random().toString(36).slice(2,8).toUpperCase();const id='yara-date-'+p2pCode.toLowerCase();
-      p2pPeer=new Peer(id,opts);
-      p2pPeer.on('open',()=>{st.textContent='🟢 الغرفة جاهزة — الكود: '+p2pCode;toast('كود الغرفة: '+p2pCode+' — ابعته لأميرة 💗',9000);resolve()});
+      p2pCode=Math.random().toString(36).slice(2,8).toUpperCase();const id='yara-date-'+p2pCode.toLowerCase();p2pPeer=new Peer(id,opts);
+      p2pPeer.on('open',()=>{st.textContent='🟢 الغرفة جاهزة — الكود: '+p2pCode;toast('كود الغرفة: '+p2pCode+' — ابعته للطرف التاني 💗',9000);done()});
       p2pPeer.on('connection',conn=>attachP2PConnection(conn));
     }else{
-      p2pCode=($('roomCode').value||'').trim().toUpperCase().replace(/[^A-Z0-9]/g,'');if(p2pCode.length<4){reject(new Error('اكتب كود الغرفة اللي وصلك'));return}
-      p2pPeer=new Peer(undefined,opts);
-      p2pPeer.on('open',()=>{const conn=p2pPeer.connect('yara-date-'+p2pCode.toLowerCase(),{reliable:true});attachP2PConnection(conn);const timer=setTimeout(()=>{if(!conn.open)reject(new Error('مش لاقي الغرفة. اتأكد من الكود وإن صاحبك فاتح اللعبة.'))},18000);conn.on('open',()=>{clearTimeout(timer);resolve()});});
+      p2pCode=($('roomCode').value||'').trim().toUpperCase().replace(/[^A-Z0-9]/g,'');if(p2pCode.length<4){fail(new Error('اكتب كود الغرفة اللي وصلك'));return;}
+      p2pPeer=new Peer(undefined,opts);p2pPeer.on('open',()=>{const conn=p2pPeer.connect('yara-date-'+p2pCode.toLowerCase(),{reliable:true,serialization:'json'});attachP2PConnection(conn);const timer=setTimeout(()=>{if(!conn.open)fail(new Error('مش لاقي الغرفة. اتأكد من الكود وإن صاحب الغرفة فاتح اللعبة.'))},20000);conn.on('open',()=>{clearTimeout(timer);done()});});
     }
-    p2pPeer.on('error',err=>{const msg=err&&err.type==='peer-unavailable'?'الغرفة مش موجودة أو صاحبها قافل اللعبة':(err&&err.type==='unavailable-id'?'الكود مستخدم، جرّب إنشاء غرفة تانية':'تعذر الاتصال. جرّب تحديث الصفحة');reject(new Error(msg));});
-    room={peers:()=>{const a=[{isMe:true,peer:p2pPeer&&p2pPeer.id,presence:mine}];if(remotePresence&&p2pConn)a.push({isMe:false,peer:p2pConn.peer,presence:remotePresence,updatedAt:Date.now()});return a},presence:p=>{Object.assign(mine,p);sendP2P({type:'presence',presence:mine});return Promise.resolve()},onPeers:fn=>{roomEvents.peers=fn;notifyRoomPeers()},on:(name,fn)=>{(roomEvents[name]||(roomEvents[name]=[])).push(fn)},emit:(name,data)=>{sendP2P({type:'event',name,data});return Promise.resolve()}};
+    p2pPeer.on('error',err=>{const msg=err&&err.type==='peer-unavailable'?'الغرفة مش موجودة أو صاحبها قافل اللعبة':(err&&err.type==='unavailable-id'?'الكود مستخدم، اعمل غرفة جديدة':'تعذر الاتصال. جرّب تحديث الصفحة');fail(new Error(msg));});
+    room={peers:()=>{const a=[{isMe:true,peer:p2pPeer&&p2pPeer.id,presence:mine}];if(remotePresence&&p2pConn)a.push({isMe:false,peer:p2pConn.peer,presence:remotePresence,updatedAt:lastRemoteSeen});return a},presence:p=>{Object.assign(mine,p);sendFullState();return Promise.resolve()},onPeers:fn=>{roomEvents.peers=fn;notifyRoomPeers()},on:(name,fn)=>{(roomEvents[name]||(roomEvents[name]=[])).push(fn)},emit:(name,data)=>{sendP2P({type:'event',name,data});return Promise.resolve()}};
   });
 }
-let lastSay=0;
+let lastSay=0,lastMeteorAt=0;
 function onPeers(ch){
   const o=ch.peers.filter(p=>!p.isMe&&p.presence&&p.presence.name&&p.presence.app==='yara-date');
-  partner=o.length?o.sort((a,b)=>b.updatedAt-a.updatedAt)[0]:null;
-  refresh();
+  partner=o.length?o[o.length-1]:null;refresh();
 }
 function refresh(){
   const p=partner&&partner.presence;
-  if(!p){st.textContent='⏳ مستني حبيبتك/حبيبك يفتح اللينك...';tags.her.style.display='none';aHer.visible=false;return}
-  if(typeof p.yaw==='number'&&typeof p.pitch==='number'){pyaw=Math.max(-1.6,Math.min(1.6,p.yaw));ppitch=Math.max(-.8,Math.min(.8,p.pitch))}if(p.freeWalk&&Number.isFinite(p.worldX)&&Number.isFinite(p.worldZ)){aHer.position.set(p.worldX,0,p.worldZ)}else{seatAv(aHer,me.role==='he'?'she':'he')}aHer.visible=true;tags.her.style.display='block';tags.her.textContent=String(p.name).slice(0,14);
-  st.textContent='💞 '+String(p.name).slice(0,14)+' معاك دلوقتي';
-  if(p.sayAt&&p.sayAt!==lastSay&&p.say){lastSay=p.sayAt;sayB('her',String(p.say).slice(0,120));if(ac)pop()}
-  const targetRole=p.orderTarget==='she'?'she':(p.role||'he');
-  syncOrder(sideOf(targetRole),Array.isArray(p.order)?p.order.slice(0,8):[]);
-  if(typeof p.holdingHands==='boolean'&&p.holdingHands!==holdingHands){holdingHands=p.holdingHands;tableHands.visible=holdingHands;setActive('hands',holdingHands);$('tableHands').textContent=holdingHands?'💗 سبتوا إيدين بعض':'🤝 امسك إيدها على الترابيزة'}
+  if(!p){st.textContent='⏳ مستني الطرف التاني يدخل الغرفة...';if(otherAvatar)otherAvatar.visible=false;tags.her.style.display='none';remoteTarget=null;return;}
+  if(p.protocol!==NET_PROTOCOL){st.textContent='⚠️ لازم ترفعوا نفس إصدار اللعبة عندكم';return;}
+  if(typeof p.yaw==='number'&&typeof p.pitch==='number'){pyaw=p.freeWalk?0:Math.max(-1.6,Math.min(1.6,p.yaw));ppitch=Math.max(-.8,Math.min(.8,p.pitch));}
+  const role=p.role==='she'?'she':'he';
+  const seatedX=0,seatedZ=SEAT[role].z;
+  remoteTarget={x:p.freeWalk&&Number.isFinite(p.x)?p.x:seatedX,z:p.freeWalk&&Number.isFinite(p.z)?p.z:seatedZ,yaw:Number.isFinite(p.bodyYaw)?p.bodyYaw:SEAT[role].ry,freeWalk:!!p.freeWalk};
+  remoteMoving=!!p.moving;remoteDanceUntil=Number(p.danceUntil)||0;
+  // Match BeingWatched: instantiate/show the remote player's 3D avatar as soon as state arrives.
+  if(!otherAvatar.visible){
+    otherAvatar.position.set(remoteTarget.x,0,remoteTarget.z);
+    otherAvatar.rotation.y=remoteTarget.yaw;
+  }
+  otherAvatar.visible=true;tags.her.style.display='block';tags.her.textContent=String(p.name).slice(0,14);
+  st.textContent='💞 '+String(p.name).slice(0,14)+' معاك — مزامنة مباشرة';
+  if(p.sayAt&&p.sayAt!==lastSay&&p.say){lastSay=p.sayAt;sayB('her',String(p.say).slice(0,120));if(ac)pop();}
+  const targetRole=p.orderTarget==='she'?'she':(p.role||'he');syncOrder(sideOf(targetRole),Array.isArray(p.order)?p.order.slice(0,8):[]);
+  if(typeof p.holdingHands==='boolean'&&p.holdingHands!==holdingHands){holdingHands=p.holdingHands;tableHands.visible=holdingHands;setActive('hands',holdingHands);$('tableHands').textContent=holdingHands?'💗 سبتوا إيدين بعض':'🤝 امسك إيدها على الترابيزة';}
+  if(typeof p.rainOn==='boolean'&&p.rainOn!==rainOn){rainOn=p.rainOn;rainField.visible=rainOn;$('weather').textContent=rainOn?'🌧️ مطر: تشغيل':'🌧️ مطر: إيقاف';setActive('weather',rainOn);}
+  if(typeof p.dayMode==='boolean'&&p.dayMode!==dayMode)applyDayMode(p.dayMode,false);
+  if(typeof p.cinematic==='boolean'&&p.cinematic!==cinematic){cinematic=p.cinematic;$('cinema').textContent=cinematic?'🎬 تصوير سينمائي: تشغيل':'🎬 تصوير سينمائي: إيقاف';setActive('cinema',cinematic);}
+  if(p.meteorAt&&p.meteorAt!==lastMeteorAt&&Date.now()-p.meteorAt<8000){lastMeteorAt=p.meteorAt;starT=0;}
   const nm=String(p.name).slice(0,14);
-  if(!gifted){gifted=true;burst('💞',5,true);toast('💞 '+nm+' دخل الديت... الليلة بدأت',4000)}if(p.role==='she'&&!flowerScheduled){flowerScheduled=true;setTimeout(()=>{if($('intro').style.display==='none')jobs.push({ask:true,gift:true,msg:'ورد من المحل لأحلى اتنين الليلة 🌹',side:sideOf(me.role),list:[]})},4000)}
-  if(p.emoAt&&p.emoAt!==lastEmo){lastEmo=p.emoAt;if(Date.now()-p.emoAt<6000&&EMO.includes(p.emo)&&p.emo!=='🥂'&&p.emo!=='💌'){burst(p.emo,6,true);if(ac)pop()}}
-  if(typeof p.cheer==='number'&&p.cheer!==pCh){pCh=p.cheer;if(Date.now()-pCh<5000&&Math.abs(myCh-pCh)>=6000)toast('🥂 '+nm+' رفع الكاس... ارفع كاسك معاه!',4000);chk()}
-  if(p.qAt&&p.qAt!==lastQ){lastQ=p.qAt;if(Date.now()-p.qAt<15000&&QS[p.q])showQ(p.q)}
+  if(!gifted){gifted=true;burst('💞',5,true);toast('💞 '+nm+' دخل الديت... الليلة بدأت',4000);}
+  if((p.role==='she'||me.role==='she')&&!flowerScheduled){flowerScheduled=true;setTimeout(()=>{if($('intro').style.display==='none')jobs.push({ask:true,gift:true,msg:'ورد من المحل لأحلى اتنين الليلة 🌹',side:sideOf(me.role),list:[]});},4000);}
+  if(p.emoAt&&p.emoAt!==lastEmo){lastEmo=p.emoAt;if(Date.now()-p.emoAt<6000&&EMO.includes(p.emo)&&p.emo!=='🥂'&&p.emo!=='💌'){burst(p.emo,6,true);if(ac)pop();}}
+  if(typeof p.cheer==='number'&&p.cheer!==pCh){pCh=p.cheer;if(Date.now()-pCh<5000&&Math.abs(myCh-pCh)>=6000)toast('🥂 '+nm+' رفع الكاس... ارفع كاسك معاه!',4000);chk();}
+  if(p.qAt&&p.qAt!==lastQ){lastQ=p.qAt;if(Date.now()-p.qAt<15000&&QS[p.q])showQ(p.q);}
 }
 function pop(){const t=ac.currentTime,o=ac.createOscillator(),g=ac.createGain();o.frequency.setValueAtTime(600,t);o.frequency.exponentialRampToValueAtTime(900,t+.08);g.gain.setValueAtTime(.02,t);g.gain.exponentialRampToValueAtTime(.001,t+.15);o.connect(g);g.connect(ac.destination);o.start(t);o.stop(t+.2)}
 /* ---------- UI ---------- */
@@ -428,12 +499,11 @@ $('mb').onclick=async()=>{
 async function start(role,mode){
   me.name=($('nm').value.trim()||(role==='she'?'يارا':'حبيبي')).slice(0,14);me.role=role;
   $('intro').style.display='none';audioInit();if(ac&&ac.resume)ac.resume();
-  seatAv(aMe,role);seatAv(aHer,role==='he'?'she':'he');
-  const girlMe=role==='she';
-  // swap look: she wears pink/long hair
-  [aMe,aHer].forEach(a=>a.visible=true);aHer.visible=false;aMe.userData.head.visible=false;
+  selfAvatar=role==='he'?aMe:aHer;otherAvatar=role==='he'?aHer:aMe;
+  seatAv(selfAvatar,role);seatAv(otherAvatar,role==='he'?'she':'he');
+  selfAvatar.visible=false;otherAvatar.visible=false;
   tags.me.textContent=me.name+' (أنا)';setChat(false);$('emo').style.display='flex';const hn=$('hint');hn.style.display='block';hn.textContent=fine?'اضغط على الشاشة لقفل الماوس • Esc لإظهاره • T للكتابة • M للمنيو':'اسحب الشاشة للنظر حواليك';setTimeout(()=>hn.style.display='none',12000);setInterval(()=>{if(wState==='idle'&&!jobs.length)jobs.push({ask:true,side:sideOf(me.role),list:[]})},35000);
-  orderTarget='me';orderLists.me=[];orderLists.her=[];$('orderTarget').textContent='🍽️ الطلب: ليا';mine={app:'yara-date',name:me.name,role:me.role,order:[],orderTarget:'me',holdingHands:false};
+  orderTarget='me';orderLists.me=[];orderLists.her=[];$('orderTarget').textContent='🍽️ الطلب: ليا';mine={app:'yara-date',protocol:NET_PROTOCOL,name:me.name,role:me.role,order:[],orderTarget:'me',holdingHands:false,rainOn,dayMode,cinematic,freeWalk:false};
   try{
     await setupP2P(mode);room.onPeers(onPeers);initRtc();room.presence(mine).catch(()=>{});onPeers({peers:room.peers()});
     if(mode==='create')st.textContent='🟢 ابعت كود '+p2pCode+' لأميرة عشان تدخل نفس العالم';
@@ -458,21 +528,23 @@ const star=add(new THREE.BoxGeometry(3,.08,.08),new THREE.MeshBasicMaterial({col
 // Extra systems are wired after the scene objects exist, so every control has a real effect.
 function setActive(id,on){$(id).classList.toggle('active',!!on)}
 $('more').onclick=()=>{$('extras').style.display=$('extras').style.display==='flex'?'none':'flex'};$('extrasClose').onclick=()=>$('extras').style.display='none';
-$('weather').onclick=()=>{rainOn=!rainOn;rainField.visible=rainOn;$('weather').textContent=rainOn?'🌧️ مطر: تشغيل':'🌧️ مطر: إيقاف';setActive('weather',rainOn);toast(rainOn?'🌧️ بدأ المطر...':'☁️ توقف المطر',1800)};
-$('timeMode').onclick=()=>{dayMode=!dayMode;const target=dayMode?new THREE.Color(0x7b91b6):new THREE.Color(0x100d29);S.background.copy(target);S.fog.color.copy(dayMode?new THREE.Color(0x8a8da9):new THREE.Color(0x17122f));moon.visible=!dayMode;moonHalo.visible=!dayMode;moonFar.visible=!dayMode;moonHaloFar.visible=!dayMode;moonL.intensity=dayMode?.18:.58;warmFill.intensity=dayMode?.22:.42;coolFill.intensity=dayMode?.16:.32;R.toneMappingExposure=dayMode?1.08:.92;$('timeMode').textContent=dayMode?'🌇 غروب / نهار':'🌙 ليل / غروب';setActive('timeMode',dayMode);toast(dayMode?'🌇 أجواء الغروب بدأت':'🌙 رجعنا لليل والنجوم',2000)};
+$('weather').onclick=()=>{rainOn=!rainOn;pub({rainOn});rainField.visible=rainOn;$('weather').textContent=rainOn?'🌧️ مطر: تشغيل':'🌧️ مطر: إيقاف';setActive('weather',rainOn);toast(rainOn?'🌧️ بدأ المطر...':'☁️ توقف المطر',1800)};
+function applyDayMode(on,notify=true){dayMode=!!on;const target=dayMode?new THREE.Color(0x7b91b6):new THREE.Color(0x100d29);S.background.copy(target);S.fog.color.copy(dayMode?new THREE.Color(0x8a8da9):new THREE.Color(0x17122f));moon.visible=!dayMode;moonHalo.visible=!dayMode;moonFar.visible=!dayMode;moonHaloFar.visible=!dayMode;moonL.intensity=dayMode?.18:.58;warmFill.intensity=dayMode?.22:.42;coolFill.intensity=dayMode?.16:.32;R.toneMappingExposure=dayMode?1.08:.92;$('timeMode').textContent=dayMode?'🌇 غروب / نهار':'🌙 ليل / غروب';setActive('timeMode',dayMode);if(notify)pub({dayMode});}
+$('timeMode').onclick=()=>{applyDayMode(!dayMode,true);toast(dayMode?'🌇 أجواء الغروب بدأت':'🌙 رجعنا لليل والنجوم',2000)};
 $('quality').onclick=()=>{qualityMode=(qualityMode+1)%3;const dpr=qualityMode===1?.55:qualityMode===2?Math.min(devicePixelRatio,1.25):Math.min(devicePixelRatio,LOW_POWER?.68:.82);R.setPixelRatio(dpr);R.setSize(innerWidth,innerHeight,false);frameInterval=qualityMode===1?1000/28:qualityMode===2?1000/50:1000/35;$('quality').textContent=['⚙️ الجودة: تلقائي','⚡ الجودة: أداء','✨ الجودة: عالية'][qualityMode];setActive('quality',qualityMode!==0);toast(['تم ضبط الجودة تلقائيًا','تم تفعيل وضع الأداء','تم تفعيل الجودة العالية'][qualityMode],1800)};
 $('photo').onclick=()=>{try{R.render(S,cam);const a=document.createElement('a');a.download='yara-date-memory-'+new Date().toISOString().slice(0,10)+'.png';a.href=R.domElement.toDataURL('image/png');a.click();toast('📸 اتحفظت الصورة! خليها ذكرى حلوة 💕',2500)}catch(e){toast('مش قادر أحفظ الصورة في المتصفح ده',2500)}};
-$('dance').onclick=()=>{dancingUntil=performance.now()+18000;holdingHands=false;setActive('dance',true);setActive('hands',false);toast('💃 رقصة بطيئة لمدة 18 ثانية... قربوا من بعض',3000);setTimeout(()=>setActive('dance',false),18000)};
-function setHands(on){holdingHands=!!on;if(holdingHands)dancingUntil=0;tableHands.visible=holdingHands&&aHer.visible;setActive('hands',holdingHands);setActive('dance',false);$('tableHands').textContent=holdingHands?'💗 سبتوا إيدين بعض':'🤝 امسك إيدها على الترابيزة';pub({holdingHands});toast(holdingHands?'🤝 مسكتوا إيدين بعض فوق الترابيزة 💗':'💕 سبتوا إيدين بعض',1800)}
+$('dance').onclick=()=>{dancingUntil=performance.now()+18000;holdingHands=false;pub({holdingHands:false,danceUntil:Date.now()+18000});setActive('dance',true);setActive('hands',false);toast('💃 رقصة بطيئة لمدة 18 ثانية... قربوا من بعض',3000);setTimeout(()=>setActive('dance',false),18000)};
+function setHands(on){holdingHands=!!on;if(holdingHands)dancingUntil=0;tableHands.visible=holdingHands&&otherAvatar.visible;setActive('hands',holdingHands);setActive('dance',false);$('tableHands').textContent=holdingHands?'💗 سبتوا إيدين بعض':'🤝 امسك إيدها على الترابيزة';pub({holdingHands});toast(holdingHands?'🤝 مسكتوا إيدين بعض فوق الترابيزة 💗':'💕 سبتوا إيدين بعض',1800)}
 $('hands').onclick=()=>setHands(!holdingHands);$('tableHands').onclick=()=>setHands(!holdingHands);
-$('walk').onclick=()=>{freeWalk=!freeWalk;walkKeys={};pub({freeWalk});$('walk').textContent=freeWalk?'🚶 تجول: تشغيل':'🚶 تجول: إيقاف';setActive('walk',freeWalk);if(!freeWalk&&document.exitPointerLock)document.exitPointerLock();toast(freeWalk?'استخدم WASD للتجول':'رجعنا لمكان الترابيزة',1800)};
-$('meteor').onclick=()=>{starT=0;toast('🌠 نجمة شهاب! اتمنوا أمنية سوا 💫',3500);burst('✨',5,false)};
-$('cinema').onclick=()=>{cinematic=!cinematic;$('cinema').textContent=cinematic?'🎬 تصوير سينمائي: تشغيل':'🎬 تصوير سينمائي: إيقاف';setActive('cinema',cinematic);toast(cinematic?'تم تشغيل حركة الكاميرا السينمائية':'تم تثبيت الكاميرا',1800)};
+$('walk').onclick=()=>{freeWalk=!freeWalk;walkKeys={};if(freeWalk){cam.position.set(0,1.72,sideOf(me.role)*1.42);}pub({freeWalk});$('walk').textContent=freeWalk?'🚶 تجول: تشغيل':'🚶 تجول: إيقاف';setActive('walk',freeWalk);if(!freeWalk&&document.exitPointerLock)document.exitPointerLock();toast(freeWalk?'استخدم WASD للتجول':'رجعنا لمكان الترابيزة',1800)};
+$('meteor').onclick=()=>{starT=0;lastMeteorAt=Date.now();pub({meteorAt:lastMeteorAt});toast('🌠 نجمة شهاب! اتمنوا أمنية سوا 💫',3500);burst('✨',5,false)};
+$('cinema').onclick=()=>{cinematic=!cinematic;pub({cinematic});$('cinema').textContent=cinematic?'🎬 تصوير سينمائي: تشغيل':'🎬 تصوير سينمائي: إيقاف';setActive('cinema',cinematic);toast(cinematic?'تم تشغيل حركة الكاميرا السينمائية':'تم تثبيت الكاميرا',1800)};
 window.addEventListener('keydown',e=>{if(['KeyW','KeyA','KeyS','KeyD'].includes(e.code)&&freeWalk&&e.target!==$('ti')){walkKeys[e.code]=true;e.preventDefault()}});window.addEventListener('keyup',e=>{if(walkKeys[e.code])walkKeys[e.code]=false});window.addEventListener('blur',()=>walkKeys={});
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&room){lastNetSync=0;sendFullState();}});
 const rose=new THREE.Group();rose.position.set(.3,.93,.1);rose.visible=false;S.add(rose);
 add(new THREE.CylinderGeometry(.035,.03,.12,10),M(0xcfe8ff),0,.06,0,rose);add(new THREE.CylinderGeometry(.008,.008,.25,6),M(0x2d7a3a),0,.2,0,rose);
 add(new THREE.SphereGeometry(.055,12,12),M(0xd40f3a),0,.34,0,rose);add(new THREE.SphereGeometry(.04,10,10),M(0xa00a2c),.02,.36,.02,rose);
-function scr(fp){if(fp&&aHer.visible){v.set(aHer.position.x,2.1,aHer.position.z).project(cam);if(v.z<1)return{x:(v.x+1)/2*innerWidth,y:(1-v.y)/2*innerHeight}}return{x:innerWidth/2,y:innerHeight*.72}}
+function scr(fp){if(fp&&otherAvatar.visible){v.set(otherAvatar.position.x,2.1,otherAvatar.position.z).project(cam);if(v.z<1)return{x:(v.x+1)/2*innerWidth,y:(1-v.y)/2*innerHeight}}return{x:innerWidth/2,y:innerHeight*.72}}
 function burst(e,n,fp){for(let i=0;i<n;i++)setTimeout(()=>{const c=scr(fp),d=document.createElement('div');d.className='fl';d.textContent=e;d.style.left=(c.x+Math.random()*80-40)+'px';d.style.top=c.y+'px';document.body.appendChild(d);setTimeout(()=>d.remove(),2500)},i*140)}
 function toast(txt,ms,card){const t=$('toast');t.textContent=txt;t.className=card?'card':'';t.style.display='block';clearTimeout(tt);tt=setTimeout(()=>t.style.display='none',ms||3500)}
 function chime(){if(!ac)return;const t=ac.currentTime;[784,988,1175].forEach((f,i)=>{const o=ac.createOscillator(),g=ac.createGain();o.frequency.value=f;g.gain.setValueAtTime(0,t+i*.12);g.gain.linearRampToValueAtTime(.03,t+i*.12+.02);g.gain.exponentialRampToValueAtTime(.001,t+i*.12+.8);o.connect(g);g.connect(ac.destination);o.start(t+i*.12);o.stop(t+i*.12+.9)})}
@@ -514,7 +586,7 @@ setInterval(async()=>{if(!voiceOn||!room)return;const p=partner&&partner.presenc
 function vTick(dt){const T=performance.now()/1000;candleGlow.scale.setScalar(.6+.08*Math.sin(T*11));
   for(let i=0;i<16;i++){dp[i*3+1]+=dt*.12;dp[i*3]+=Math.sin(T+i)*dt*.05;if(dp[i*3+1]>4)dp[i*3+1]=0}dg.attributes.position.needsUpdate=true;
   let lvl=0;if(an){an.getByteTimeDomainData(anBuf);let m=0;for(let i=0;i<anBuf.length;i++)m=Math.max(m,Math.abs(anBuf[i]-128));lvl=m}
-  aHer.userData.head.scale.setScalar(1+Math.min(lvl,60)/500);tags.her.style.background=lvl>14?'#ff6b9a':''}
+  otherAvatar.userData.head.scale.setScalar(1+Math.min(lvl,60)/500);tags.her.style.background=lvl>14?'#ff6b9a':''}
 /* mouse lock + keys */
 const fine=matchMedia('(pointer:fine)').matches;let chatOpen=false,dd=0;
 function setChat(o){chatOpen=o;if(!fine){if(o)$('ti').focus();return}$('ti').classList.toggle('hid',!o);$('sd').classList.toggle('hid',!o);if(o){if(document.exitPointerLock)document.exitPointerLock();$('ti').focus()}else $('ti').blur()}
@@ -536,18 +608,30 @@ function loop(nowFrame){
   raf=requestAnimationFrame(loop);if(document.hidden)return;if(nowFrame-lastFrame<frameInterval)return;lastFrame=nowFrame;const dt=Math.min(clock.getDelta(),.05),t=clock.elapsedTime,now=performance.now();
   flame.scale.setScalar(1+.15*Math.sin(t*12));candleL.intensity=.34+.045*Math.sin(t*9+Math.sin(t*3))+flare*.18;
   const s=sideOf(me.role);
-  cam.rotation.order='YXZ';cam.position.set(Math.sin(t*.3)*.015+(cinematic?Math.sin(t*.16)*.055:0),1.72+Math.sin(t*.6)*.01+(cinematic?Math.sin(t*.22)*.025:0),s*1.42);cam.rotation.set(pitch+(cinematic?Math.sin(t*.19)*.006:0),(s===1?Math.PI:0)+yaw+(cinematic?Math.sin(t*.13)*.012:0),0);
+  cam.rotation.order='YXZ';if(!freeWalk){cam.position.set(Math.sin(t*.3)*.015+(cinematic?Math.sin(t*.16)*.055:0),1.72+Math.sin(t*.6)*.01+(cinematic?Math.sin(t*.22)*.025:0),s*1.42);}else{cam.position.y=1.72;}cam.rotation.set(pitch+(cinematic?Math.sin(t*.19)*.006:0),(s===1?Math.PI:0)+yaw+(cinematic?Math.sin(t*.13)*.012:0),0);
   if(freeWalk){const speed=2.1*dt,forward=new THREE.Vector3(Math.sin(cam.rotation.y),0,Math.cos(cam.rotation.y));if(walkKeys.KeyW)cam.position.addScaledVector(forward,-speed);if(walkKeys.KeyS)cam.position.addScaledVector(forward,speed);if(walkKeys.KeyA)cam.position.x-=speed;if(walkKeys.KeyD)cam.position.x+=speed;cam.position.x=THREE.MathUtils.clamp(cam.position.x,-5,5);cam.position.z=THREE.MathUtils.clamp(cam.position.z,-6,6)}
-  if(room&&now-lastNetSync>100){lastNetSync=now;pub({yaw:+yaw.toFixed(3),pitch:+pitch.toFixed(3),freeWalk,worldX:+cam.position.x.toFixed(2),worldZ:+cam.position.z.toFixed(2)});}
+  if(room&&now-lastNetSync>33){lastNetSync=now;sendFullState();}
   if(rainOn){const p=rainGeo.attributes.position;for(let i=0;i<rainCount;i++){p.array[i*3+1]-=rainVel[i]*dt;if(p.array[i*3+1]<0){p.array[i*3+1]=12+Math.random()*4;p.array[i*3]=(Math.random()-.5)*34;p.array[i*3+2]=(Math.random()-.5)*36}}p.needsUpdate=true}
-  if(performance.now()<dancingUntil){aMe.rotation.y=Math.sin(t*2.2)*.22;aHer.rotation.y=Math.PI+Math.sin(t*2.2+.7)*.22;aMe.position.y=.025+Math.abs(Math.sin(t*2.2))*.035;aHer.position.y=.025+Math.abs(Math.sin(t*2.2+.7))*.035}else{aMe.rotation.y=0;aHer.rotation.y=Math.PI;aMe.position.y=0;aHer.position.y=0}
-  if(holdingHands){aMe.rotation.y=Math.sin(t*1.5)*.08;aHer.rotation.y=Math.PI+Math.sin(t*1.5)*.08;aMe.position.x=-.08+Math.sin(t*1.5)*.025;aHer.position.x=.08+Math.sin(t*1.5)*.025;tableHands.visible=aHer.visible;tableHands.position.y=1.015+Math.sin(t*2.2)*.008;aMe.userData.arms[1].rotation.x=-.58;aHer.userData.arms[1].rotation.x=-.58;aMe.userData.arms[1].rotation.z=-.12;aHer.userData.arms[1].rotation.z=.12}else{aMe.position.x=0;aHer.position.x=0;tableHands.visible=false;aMe.userData.arms[1].rotation.set(0,0,0);aHer.userData.arms[1].rotation.set(0,0,0)}
+  const localDancing=performance.now()<dancingUntil,remoteDancing=Date.now()<remoteDanceUntil;
+  if(localDancing||remoteDancing){selfAvatar.rotation.y=SEAT[me.role].ry+Math.sin(t*2.2)*.22;otherAvatar.rotation.y=(remoteTarget?remoteTarget.yaw:SEAT[me.role==='he'?'she':'he'].ry)+Math.sin(t*2.2+.7)*.22;selfAvatar.position.y=.025+Math.abs(Math.sin(t*2.2))*.035;otherAvatar.position.y=.025+Math.abs(Math.sin(t*2.2+.7))*.035}else{selfAvatar.position.y=0;otherAvatar.position.y=0;if(!freeWalk)selfAvatar.rotation.y=SEAT[me.role].ry;if(!remoteTarget||!remoteTarget.freeWalk)otherAvatar.rotation.y=SEAT[me.role==='he'?'she':'he'].ry;}
+  if(remoteTarget&&remotePresence&&Date.now()-lastRemoteSeen<9000){
+    const tx=remoteTarget.x,tz=remoteTarget.z;
+    otherAvatar.position.x+=(tx-otherAvatar.position.x)*.28;
+    otherAvatar.position.z+=(tz-otherAvatar.position.z)*.28;
+    const dy=Math.atan2(Math.sin(remoteTarget.yaw-otherAvatar.rotation.y),Math.cos(remoteTarget.yaw-otherAvatar.rotation.y));
+    otherAvatar.rotation.y+=dy*.25;
+  }else if(remotePresence&&Date.now()-lastRemoteSeen>=9000){
+    remotePresence=null;remoteTarget=null;otherAvatar.visible=false;tags.her.style.display='none';
+    st.textContent='⏳ فقدنا الاتصال بالطرف التاني — استنوا إعادة الاتصال';
+  }
+  const walkSwing=remoteMoving?Math.sin(t*9)*.48:0;const rlegs=otherAvatar.userData.legs||[];if(rlegs[0])rlegs[0].rotation.x=walkSwing;if(rlegs[1])rlegs[1].rotation.x=-walkSwing;otherAvatar.position.y+=remoteMoving?Math.abs(walkSwing)*.025:0;
+  if(holdingHands){selfAvatar.rotation.y=SEAT[me.role].ry+Math.sin(t*1.5)*.08;otherAvatar.rotation.y=SEAT[me.role==='he'?'she':'he'].ry+Math.sin(t*1.5)*.08;selfAvatar.position.x=-.08+Math.sin(t*1.5)*.025;otherAvatar.position.x=.08+Math.sin(t*1.5)*.025;tableHands.visible=otherAvatar.visible;tableHands.position.y=1.015+Math.sin(t*2.2)*.008;selfAvatar.userData.arms[1].rotation.x=-.58;otherAvatar.userData.arms[1].rotation.x=-.58;selfAvatar.userData.arms[1].rotation.z=-.12;otherAvatar.userData.arms[1].rotation.z=.12}else{selfAvatar.position.x=0;otherAvatar.position.x=0;tableHands.visible=false;selfAvatar.userData.arms[1].rotation.set(0,0,0);otherAvatar.userData.arms[1].rotation.set(0,0,0)}
 
   const bk=Math.floor(Date.now()/70000);if(bk!==lastBk){lastBk=bk;if($('intro').style.display==='none'){starT=0;toast('🌠 نجمة بتعدي! بصوا فوق واتمنوا أمنية',5000)}}
   if(starT>=0){starT+=dt;star.visible=true;star.position.set(-20+starT*30,26-starT*12,-s*36);star.rotation.z=-Math.atan2(12,30);if(starT>1.4){starT=-1;star.visible=false}}
   flare*=.95;vTick(dt);
   if(partner&&Math.abs(yaw)<.3&&Math.abs(pitch)<.3&&Math.abs(pyaw)<.3&&Math.abs(ppitch)<.3){eyeT+=dt;if(eyeT>6&&now>eyeCd){eyeCd=now+45000;eyeT=0;toast('💞 عيونكم في عيون بعض...',3500);burst('💗',5,false);burst('💗',5,true);chime()}}else eyeT=0;
-  hy+=(pyaw-hy)*.15;hp+=(ppitch-hp)*.15;aHer.userData.head.rotation.set(-hp,hy,Math.sin(t*.8+1)*.02);
+  hy+=(pyaw-hy)*.15;hp+=(ppitch-hp)*.15;otherAvatar.userData.head.rotation.set(-hp,hy,Math.sin(t*.8+1)*.02);
   // waiter
   {const mv=(wState==='go'||wState==='back');wLegs[0].rotation.x=mv?Math.sin(t*9)*.55:0;wLegs[1].rotation.x=mv?-Math.sin(t*9)*.55:0;
   aWt.userData.head.rotation.x=wState==='serve'?Math.sin(t*5)*.15:0;
@@ -564,7 +648,7 @@ function loop(nowFrame){
   }
   if(wState==='serve'&&now>wUntil)wState='back';
   // overlays
-  [['me',aMe],['her',aHer],['wt',aWt]].forEach(([k,a])=>{
+  [['me',selfAvatar],['her',otherAvatar],['wt',aWt]].forEach(([k,a])=>{
     const tg=tags[k];if(k!=='me'&&a.visible!==false){const ok=place(tg,a,2.25);tg.style.display=ok?'block':'none'}else tg.style.display='none';
     const b=B[k];if(b){if(now>b.until)b.el.style.display='none';else if(k==='me'){b.el.style.visibility='visible';b.el.style.left='50%';b.el.style.top=(innerHeight-90)+'px'}else{const ok=place(b.el,a,2.3);b.el.style.top=(parseFloat(b.el.style.top)-26)+'px';b.el.style.visibility=ok?'visible':'hidden'}}
   });
