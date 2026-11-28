@@ -59,13 +59,18 @@ body:after{content:"";position:fixed;inset:0;pointer-events:none;z-index:1;backg
 <h1>🌹 ديت العمر 🌹</h1>
 <p>ترابيزة على سطح تحت النجوم، شمعة، موسيقى هادية، وجارسون.<br>افتحوا الصفحة الاتنين في نفس الوقت واتقابلوا هنا 💕</p>
 <input id="nm" placeholder="اسمك" maxlength="14">
-<div><button id="he">أنا هو 🤵</button><button id="she">أنا هي 👸</button></div>
+<input id="roomCode" placeholder="كود الغرفة (للانضمام)" maxlength="6" inputmode="text" style="text-transform:uppercase">
+<div><button id="createHe">إنشاء غرفة 🤵</button><button id="createShe">إنشاء غرفة 👸</button></div>
+<div><button id="joinHe">دخول بالكود 🤵</button><button id="joinShe">دخول بالكود 👸</button></div>
+<p style="font-size:12px;margin:8px 0 0;opacity:.7">واحد ينشئ الغرفة ويبعت الكود للتاني</p>
 </div></div>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://unpkg.com/peerjs@1.5.5/dist/peerjs.min.js"></script>
 <script>
 const $=id=>document.getElementById(id);
 const MENU=[["🍕 بيتزا",0xd9822b,'p'],["🍝 باستا",0xf2d27a,'p'],["🥩 ستيك",0x7a3b2a,'p'],["🍰 كيك",0xff9ec0,'c'],["🍷 عصير توت",0x8e1750,'u'],["☕ قهوة",0x4b2c1b,'u'],["🍓 فراولة",0xe0203c,'p'],["🌹 وردة",0xd40f3a,'r']];
 let me={name:'',role:'he'},room=null,partner=null,mine={},ac=null,musicOn=true,crowdOn=true,musicG,crowdG,dict=null;
+let p2pPeer=null,p2pConn=null,p2pCode='',remotePresence=null,roomEvents={},lastNetSync=0;
 
 /* ---------- AUDIO (مولّد صوت داخلي، مجاني بالكامل) ---------- */
 function audioInit(){
@@ -358,6 +363,27 @@ function place(el,obj,dy){v.set(obj.position.x,dy,obj.position.z).project(cam);
 /* ---------- network ---------- */
 const st=$('status');
 function pub(p){Object.assign(mine,p);if(room)room.presence(mine).catch(()=>{})}
+function notifyRoomPeers(){if(!room)return;const peers=[{isMe:true,peer:p2pPeer&&p2pPeer.id,presence:mine}];if(remotePresence&&p2pConn)peers.push({isMe:false,peer:p2pConn.peer,presence:remotePresence,updatedAt:Date.now()});roomEvents.peers&&roomEvents.peers({peers});}
+function sendP2P(packet){if(p2pConn&&p2pConn.open){try{p2pConn.send(packet)}catch(e){}}}
+function attachP2PConnection(conn){p2pConn=conn;conn.on('open',()=>{st.textContent='💞 اتصلتوا! نفس العالم بقى';sendP2P({type:'presence',presence:mine});notifyRoomPeers();toast('💕 اتوصلتوا في نفس العالم!',3500)});conn.on('data',packet=>{if(!packet)return;if(packet.type==='presence'){remotePresence=packet.presence||{};notifyRoomPeers()}else if(packet.type==='event'){(roomEvents[packet.name]||[]).forEach(fn=>fn({isMe:false,data:packet.data}))}});conn.on('close',()=>{remotePresence=null;p2pConn=null;notifyRoomPeers();st.textContent='⏳ الاتصال اتقطع — مستني رجوع الطرف التاني'});conn.on('error',()=>{st.textContent='⚠️ حصلت مشكلة في الاتصال'});}
+async function setupP2P(mode){
+  if(!window.Peer){throw new Error('PeerJS لم يتم تحميله')}
+  return new Promise((resolve,reject)=>{
+    const opts={debug:0};
+    if(mode==='create'){
+      p2pCode=Math.random().toString(36).slice(2,8).toUpperCase();const id='yara-date-'+p2pCode.toLowerCase();
+      p2pPeer=new Peer(id,opts);
+      p2pPeer.on('open',()=>{st.textContent='🟢 الغرفة جاهزة — الكود: '+p2pCode;toast('كود الغرفة: '+p2pCode+' — ابعته لأميرة 💗',9000);resolve()});
+      p2pPeer.on('connection',conn=>attachP2PConnection(conn));
+    }else{
+      p2pCode=($('roomCode').value||'').trim().toUpperCase().replace(/[^A-Z0-9]/g,'');if(p2pCode.length<4){reject(new Error('اكتب كود الغرفة اللي وصلك'));return}
+      p2pPeer=new Peer(undefined,opts);
+      p2pPeer.on('open',()=>{const conn=p2pPeer.connect('yara-date-'+p2pCode.toLowerCase(),{reliable:true});attachP2PConnection(conn);const timer=setTimeout(()=>{if(!conn.open)reject(new Error('مش لاقي الغرفة. اتأكد من الكود وإن صاحبك فاتح اللعبة.'))},18000);conn.on('open',()=>{clearTimeout(timer);resolve()});});
+    }
+    p2pPeer.on('error',err=>{const msg=err&&err.type==='peer-unavailable'?'الغرفة مش موجودة أو صاحبها قافل اللعبة':(err&&err.type==='unavailable-id'?'الكود مستخدم، جرّب إنشاء غرفة تانية':'تعذر الاتصال. جرّب تحديث الصفحة');reject(new Error(msg));});
+    room={peers:()=>{const a=[{isMe:true,peer:p2pPeer&&p2pPeer.id,presence:mine}];if(remotePresence&&p2pConn)a.push({isMe:false,peer:p2pConn.peer,presence:remotePresence,updatedAt:Date.now()});return a},presence:p=>{Object.assign(mine,p);sendP2P({type:'presence',presence:mine});return Promise.resolve()},onPeers:fn=>{roomEvents.peers=fn;notifyRoomPeers()},on:(name,fn)=>{(roomEvents[name]||(roomEvents[name]=[])).push(fn)},emit:(name,data)=>{sendP2P({type:'event',name,data});return Promise.resolve()}};
+  });
+}
 let lastSay=0;
 function onPeers(ch){
   const o=ch.peers.filter(p=>!p.isMe&&p.presence&&p.presence.name&&p.presence.app==='yara-date');
@@ -367,7 +393,7 @@ function onPeers(ch){
 function refresh(){
   const p=partner&&partner.presence;
   if(!p){st.textContent='⏳ مستني حبيبتك/حبيبك يفتح اللينك...';tags.her.style.display='none';aHer.visible=false;return}
-  if(typeof p.yaw==='number'&&typeof p.pitch==='number'){pyaw=Math.max(-1.6,Math.min(1.6,p.yaw));ppitch=Math.max(-.8,Math.min(.8,p.pitch))}aHer.visible=true;tags.her.style.display='block';tags.her.textContent=String(p.name).slice(0,14);
+  if(typeof p.yaw==='number'&&typeof p.pitch==='number'){pyaw=Math.max(-1.6,Math.min(1.6,p.yaw));ppitch=Math.max(-.8,Math.min(.8,p.pitch))}if(p.freeWalk&&Number.isFinite(p.worldX)&&Number.isFinite(p.worldZ)){aHer.position.set(p.worldX,0,p.worldZ)}else{seatAv(aHer,me.role==='he'?'she':'he')}aHer.visible=true;tags.her.style.display='block';tags.her.textContent=String(p.name).slice(0,14);
   st.textContent='💞 '+String(p.name).slice(0,14)+' معاك دلوقتي';
   if(p.sayAt&&p.sayAt!==lastSay&&p.say){lastSay=p.sayAt;sayB('her',String(p.say).slice(0,120));if(ac)pop()}
   const targetRole=p.orderTarget==='she'?'she':(p.role||'he');
@@ -399,7 +425,7 @@ $('mb').onclick=async()=>{
   if(!dict){$('mb').style.opacity=.4;sayB('me','الميكروفون مش متاح هنا، اكتب 💬',3000);return}
   try{await dict.start();$('mb').textContent='🔴'}catch(e){}
 };
-async function start(role){
+async function start(role,mode){
   me.name=($('nm').value.trim()||(role==='she'?'يارا':'حبيبي')).slice(0,14);me.role=role;
   $('intro').style.display='none';audioInit();if(ac&&ac.resume)ac.resume();
   seatAv(aMe,role);seatAv(aHer,role==='he'?'she':'he');
@@ -409,14 +435,12 @@ async function start(role){
   tags.me.textContent=me.name+' (أنا)';setChat(false);$('emo').style.display='flex';const hn=$('hint');hn.style.display='block';hn.textContent=fine?'اضغط على الشاشة لقفل الماوس • Esc لإظهاره • T للكتابة • M للمنيو':'اسحب الشاشة للنظر حواليك';setTimeout(()=>hn.style.display='none',12000);setInterval(()=>{if(wState==='idle'&&!jobs.length)jobs.push({ask:true,side:sideOf(me.role),list:[]})},35000);
   orderTarget='me';orderLists.me=[];orderLists.her=[];$('orderTarget').textContent='🍽️ الطلب: ليا';mine={app:'yara-date',name:me.name,role:me.role,order:[],orderTarget:'me',holdingHands:false};
   try{
-    room=await claude.use('room');
-    if(room){room.onPeers(onPeers);initRtc();room.presence(mine).catch(()=>{});onPeers({peers:room.peers()})}
-    else st.textContent='⚠️ التواصل مش متاح — افتح اللينك من claude.ai';
-  }catch(e){st.textContent='⚠️ التواصل مش متاح'}
-  try{const d=await claude.use('dictation');if(d){dict=d;d.onFinal(r=>send(r.text));d.onState(s=>{if(s.state==='idle')$('mb').textContent='🎤'})}}catch(e){}
+    await setupP2P(mode);room.onPeers(onPeers);initRtc();room.presence(mine).catch(()=>{});onPeers({peers:room.peers()});
+    if(mode==='create')st.textContent='🟢 ابعت كود '+p2pCode+' لأميرة عشان تدخل نفس العالم';
+  }catch(e){st.textContent='⚠️ '+(e.message||'تعذر الاتصال');toast(e.message||'تعذر الاتصال',5000);$('intro').style.display='flex';return}
   refresh();
 }
-$('he').onclick=()=>start('he');$('she').onclick=()=>start('she');
+$('createHe').onclick=()=>start('he','create');$('createShe').onclick=()=>start('she','create');$('joinHe').onclick=()=>start('he','join');$('joinShe').onclick=()=>start('she','join');
 /* first-person look: اسحب بالماوس أو الصباع عشان تبص حواليك */
 let yaw=0,pitch=0,pyaw=0,ppitch=0,hy=0,hp=0,drag=null,lastLook=0;
 cv.style.touchAction='none';
@@ -441,7 +465,7 @@ $('photo').onclick=()=>{try{R.render(S,cam);const a=document.createElement('a');
 $('dance').onclick=()=>{dancingUntil=performance.now()+18000;holdingHands=false;setActive('dance',true);setActive('hands',false);toast('💃 رقصة بطيئة لمدة 18 ثانية... قربوا من بعض',3000);setTimeout(()=>setActive('dance',false),18000)};
 function setHands(on){holdingHands=!!on;if(holdingHands)dancingUntil=0;tableHands.visible=holdingHands&&aHer.visible;setActive('hands',holdingHands);setActive('dance',false);$('tableHands').textContent=holdingHands?'💗 سبتوا إيدين بعض':'🤝 امسك إيدها على الترابيزة';pub({holdingHands});toast(holdingHands?'🤝 مسكتوا إيدين بعض فوق الترابيزة 💗':'💕 سبتوا إيدين بعض',1800)}
 $('hands').onclick=()=>setHands(!holdingHands);$('tableHands').onclick=()=>setHands(!holdingHands);
-$('walk').onclick=()=>{freeWalk=!freeWalk;walkKeys={};$('walk').textContent=freeWalk?'🚶 تجول: تشغيل':'🚶 تجول: إيقاف';setActive('walk',freeWalk);if(!freeWalk&&document.exitPointerLock)document.exitPointerLock();toast(freeWalk?'استخدم WASD للتجول':'رجعنا لمكان الترابيزة',1800)};
+$('walk').onclick=()=>{freeWalk=!freeWalk;walkKeys={};pub({freeWalk});$('walk').textContent=freeWalk?'🚶 تجول: تشغيل':'🚶 تجول: إيقاف';setActive('walk',freeWalk);if(!freeWalk&&document.exitPointerLock)document.exitPointerLock();toast(freeWalk?'استخدم WASD للتجول':'رجعنا لمكان الترابيزة',1800)};
 $('meteor').onclick=()=>{starT=0;toast('🌠 نجمة شهاب! اتمنوا أمنية سوا 💫',3500);burst('✨',5,false)};
 $('cinema').onclick=()=>{cinematic=!cinematic;$('cinema').textContent=cinematic?'🎬 تصوير سينمائي: تشغيل':'🎬 تصوير سينمائي: إيقاف';setActive('cinema',cinematic);toast(cinematic?'تم تشغيل حركة الكاميرا السينمائية':'تم تثبيت الكاميرا',1800)};
 window.addEventListener('keydown',e=>{if(['KeyW','KeyA','KeyS','KeyD'].includes(e.code)&&freeWalk&&e.target!==$('ti')){walkKeys[e.code]=true;e.preventDefault()}});window.addEventListener('keyup',e=>{if(walkKeys[e.code])walkKeys[e.code]=false});window.addEventListener('blur',()=>walkKeys={});
@@ -514,6 +538,7 @@ function loop(nowFrame){
   const s=sideOf(me.role);
   cam.rotation.order='YXZ';cam.position.set(Math.sin(t*.3)*.015+(cinematic?Math.sin(t*.16)*.055:0),1.72+Math.sin(t*.6)*.01+(cinematic?Math.sin(t*.22)*.025:0),s*1.42);cam.rotation.set(pitch+(cinematic?Math.sin(t*.19)*.006:0),(s===1?0:Math.PI)+yaw+(cinematic?Math.sin(t*.13)*.012:0),0);
   if(freeWalk){const speed=2.1*dt,forward=new THREE.Vector3(Math.sin(cam.rotation.y),0,Math.cos(cam.rotation.y));if(walkKeys.KeyW)cam.position.addScaledVector(forward,-speed);if(walkKeys.KeyS)cam.position.addScaledVector(forward,speed);if(walkKeys.KeyA)cam.position.x-=speed;if(walkKeys.KeyD)cam.position.x+=speed;cam.position.x=THREE.MathUtils.clamp(cam.position.x,-5,5);cam.position.z=THREE.MathUtils.clamp(cam.position.z,-6,6)}
+  if(room&&now-lastNetSync>100){lastNetSync=now;pub({yaw:+yaw.toFixed(3),pitch:+pitch.toFixed(3),freeWalk,worldX:+cam.position.x.toFixed(2),worldZ:+cam.position.z.toFixed(2)});}
   if(rainOn){const p=rainGeo.attributes.position;for(let i=0;i<rainCount;i++){p.array[i*3+1]-=rainVel[i]*dt;if(p.array[i*3+1]<0){p.array[i*3+1]=12+Math.random()*4;p.array[i*3]=(Math.random()-.5)*34;p.array[i*3+2]=(Math.random()-.5)*36}}p.needsUpdate=true}
   if(performance.now()<dancingUntil){aMe.rotation.y=Math.sin(t*2.2)*.22;aHer.rotation.y=Math.PI+Math.sin(t*2.2+.7)*.22;aMe.position.y=.025+Math.abs(Math.sin(t*2.2))*.035;aHer.position.y=.025+Math.abs(Math.sin(t*2.2+.7))*.035}else{aMe.rotation.y=0;aHer.rotation.y=Math.PI;aMe.position.y=0;aHer.position.y=0}
   if(holdingHands){aMe.rotation.y=Math.sin(t*1.5)*.08;aHer.rotation.y=Math.PI+Math.sin(t*1.5)*.08;aMe.position.x=-.08+Math.sin(t*1.5)*.025;aHer.position.x=.08+Math.sin(t*1.5)*.025;tableHands.visible=aHer.visible;tableHands.position.y=1.015+Math.sin(t*2.2)*.008;aMe.userData.arms[1].rotation.x=-.58;aHer.userData.arms[1].rotation.x=-.58;aMe.userData.arms[1].rotation.z=-.12;aHer.userData.arms[1].rotation.z=.12}else{aMe.position.x=0;aHer.position.x=0;tableHands.visible=false;aMe.userData.arms[1].rotation.set(0,0,0);aHer.userData.arms[1].rotation.set(0,0,0)}
