@@ -70,7 +70,10 @@ body:after{content:"";position:fixed;inset:0;pointer-events:none;z-index:1;backg
 const $=id=>document.getElementById(id);
 const MENU=[["🍕 بيتزا",0xd9822b,'p'],["🍝 باستا",0xf2d27a,'p'],["🥩 ستيك",0x7a3b2a,'p'],["🍰 كيك",0xff9ec0,'c'],["🍷 عصير توت",0x8e1750,'u'],["☕ قهوة",0x4b2c1b,'u'],["🍓 فراولة",0xe0203c,'p'],["🌹 وردة",0xd40f3a,'r']];
 let me={name:'',role:'he'},partner=null,ac=null,musicOn=true,crowdOn=true,musicG,crowdG,dict=null;
-const NET_PROTOCOL=3;
+const NET_PROTOCOL=4;
+/* STUN لوحده مش كفاية بين جهازين على شبكتين مختلفتين (موبايل/راوتر مقفول) — لازم TURN كـ relay */
+const ICE_SERVERS=[{urls:'stun:stun.l.google.com:19302'},{urls:'stun:stun1.l.google.com:19302'},{urls:'stun:openrelay.metered.ca:80'},
+ {urls:['turn:openrelay.metered.ca:80','turn:openrelay.metered.ca:443','turn:openrelay.metered.ca:443?transport=tcp','turns:openrelay.metered.ca:443?transport=tcp'],username:'openrelayproject',credential:'openrelayproject'}];
 const net={peer:null,conn:null,code:'',host:false,ready:false,starting:false,timers:false,sid:Math.random().toString(36).slice(2,10),seq:0,lastSeq:-1,lastAt:0,off:0,rtt:9e9,remoteVoice:false,welcomeResolve:null,fail:null};
 
 /* ---------- AUDIO (مولّد صوت داخلي، مجاني بالكامل) ---------- */
@@ -428,6 +431,11 @@ function attachConn(conn){
   conn.on('data',m=>{if(net.conn!==conn||!m||typeof m!=='object')return;net.lastAt=Date.now();onNet(m)});
   conn.on('close',()=>{if(net.conn===conn){net.conn=null;net.ready=false;partnerLeft()}});
   conn.on('error',()=>{st.textContent='⚠️ مشكلة في اتصال اللاعبين؛ جرّبوا شبكة مختلفة'});
+  const watch=()=>{const p=conn.peerConnection;if(!p){setTimeout(watch,200);return}
+    p.addEventListener('iceconnectionstatechange',()=>{if(net.conn!==conn)return;const x=p.iceConnectionState;
+      if(x==='checking'&&!net.ready)st.textContent='🔄 بيدوّر على طريق للاتصال...';
+      else if(x==='failed'){st.textContent='⚠️ فشل الاتصال المباشر بين الشبكتين — جاري إعادة المحاولة';try{p.restartIce&&p.restartIce()}catch(e){}}
+      else if(x==='disconnected'&&net.ready)st.textContent='⚠️ الاتصال ضعيف... بيحاول يرجع'})};watch();
 }
 function onNet(m){
   if(!net.ready&&m.t!=='hello'&&m.t!=='welcome'&&m.t!=='full'&&m.t!=='bad')return;
@@ -497,7 +505,7 @@ async function setupNet(mode){
   if(!window.Peer)throw new Error('مكتبة الاتصال لم يتم تحميلها');
   return new Promise((resolve,reject)=>{
     let settled=false;const done=()=>{if(!settled){settled=true;resolve()}};const fail=e=>{if(!settled){settled=true;reject(e)}};net.fail=fail;
-    const opts={debug:0,config:{iceServers:[{urls:'stun:stun.l.google.com:19302'},{urls:'stun:stun1.l.google.com:19302'}]}};
+    const opts={debug:0,config:{iceServers:ICE_SERVERS,iceCandidatePoolSize:4}};
     net.host=(mode==='create');
     if(net.host){
       net.code=Math.random().toString(36).slice(2,8).toUpperCase();net.peer=new Peer('yara-date-'+net.code.toLowerCase(),opts);
@@ -507,7 +515,7 @@ async function setupNet(mode){
       net.code=($('roomCode').value||'').trim().toUpperCase().replace(/[^A-Z0-9]/g,'');if(net.code.length<4){fail(new Error('اكتب كود الغرفة اللي وصلك'));return}
       net.welcomeResolve=done;net.peer=new Peer(undefined,opts);
       net.peer.on('open',()=>{attachConn(net.peer.connect('yara-date-'+net.code.toLowerCase(),{reliable:true,serialization:'json'}));
-        setTimeout(()=>{if(!net.ready)fail(new Error('مش لاقي الغرفة. اتأكد من الكود وإن صاحب الغرفة فاتح اللعبة.'))},20000)});
+        setTimeout(()=>{if(!net.ready)fail(new Error('مش لاقي الغرفة. اتأكد من الكود وإن صاحب الغرفة فاتح اللعبة.'))},40000)});
     }
     net.peer.on('error',err=>{const msg=err&&err.type==='peer-unavailable'?'الغرفة مش موجودة أو صاحبها قافل اللعبة':(err&&err.type==='unavailable-id'?'الكود مستخدم، اعمل غرفة جديدة':'تعذر الاتصال. جرّب تحديث الصفحة');if(!settled)fail(new Error(msg));else st.textContent='⚠️ '+msg});
   });
@@ -600,7 +608,7 @@ EMO.forEach((e,i)=>{const b=document.createElement('button');b.textContent=e;b.t
 let pc=null,localStream=null,voiceOn=false,pend=[],pcT=0,an=null,anBuf=null;
 const au=document.createElement('audio');au.autoplay=true;au.playsInline=true;document.body.appendChild(au);
 function sig(d){netSend({t:'rtc',d})}
-function mkPC(){pcT=performance.now();pend=[];pc=new RTCPeerConnection({iceServers:[{urls:'stun:stun.l.google.com:19302'},{urls:'stun:stun1.l.google.com:19302'}]});
+function mkPC(){pcT=performance.now();pend=[];pc=new RTCPeerConnection({iceServers:ICE_SERVERS});
   localStream.getTracks().forEach(t=>pc.addTrack(t,localStream));
   pc.onicecandidate=e=>{if(e.candidate)sig({k:'ice',c:e.candidate.toJSON?e.candidate.toJSON():e.candidate})};
   pc.ontrack=e=>{au.srcObject=e.streams[0];au.play().catch(()=>{});if(ac){try{const s=ac.createMediaStreamSource(e.streams[0]);an=ac.createAnalyser();an.fftSize=256;anBuf=new Uint8Array(an.fftSize);s.connect(an)}catch(_){}}};
