@@ -43,12 +43,14 @@ html,body{height:100%;margin:0;background:var(--bg);color:var(--fg);font-family:
 #intro button{border:0;border-radius:14px;padding:13px 18px;font-size:16px;margin:4px;background:var(--pink);color:#fff;cursor:pointer}
 #c{filter:none}
 body:after{content:"";position:fixed;inset:0;pointer-events:none;z-index:1;background:radial-gradient(ellipse at 50% 48%,transparent 45%,rgba(7,5,20,.24) 100%)}
-#hud,#bar,#menu,#emo,#hint,#toast,#intro,.b,.tag{z-index:3}
+#hud,#bar,#menu,#emo,#hint,#toast,#intro,.b,.tag,#extras{z-index:3}
+#extras{position:fixed;top:58px;right:10px;display:none;gap:7px;flex-wrap:wrap;max-width:min(330px,90vw);padding:10px;border-radius:16px;background:var(--glass);border:1px solid #ffffff24;backdrop-filter:blur(14px)}#extras button{border:1px solid #ffffff22;border-radius:11px;padding:9px 11px;background:#ffffff18;color:#fff;font-size:13px}#extras button.active{background:#b94d7b}#extras .wide{flex-basis:100%}
 </style>
 </head>
 <body>
 <canvas id="c"></canvas>
-<div id="hud"><div id="status">...</div><div><button class="ic" id="mu">🎵</button> <button class="ic" id="cr">👥</button></div></div>
+<div id="hud"><div id="status">...</div><div><button class="ic" id="mu">🎵</button> <button class="ic" id="cr">👥</button> <button class="ic" id="more">✨</button></div></div>
+<div id="extras"><button id="weather">🌧️ مطر: إيقاف</button><button id="timeMode">🌙 ليل / غروب</button><button id="quality">⚙️ الجودة: تلقائي</button><button id="photo">📸 صورة للذكرى</button><button id="dance">💃 رقصة بطيئة</button><button id="hands">🤝 إمساك الأيدي</button><button id="walk">🚶 تجول: إيقاف</button><button id="extrasClose" class="wide">إغلاق</button></div>
 <div id="menu"><h3>🍽️ المنيو — اختار وهنجيبه حالًا</h3><div id="items"></div><button id="clr">امسح طلبي</button></div>
 <div id="bar"><button id="mb" title="ميكروفون">🎤</button><input id="ti" placeholder="اكتب كلام حلو..." maxlength="120" autocomplete="off"><button id="sd">➤</button><button class="g" id="mn">🍷</button></div>
 <div id="toast"></div><div id="emo"></div>
@@ -482,6 +484,11 @@ function loop(nowFrame){
   flame.scale.setScalar(1+.15*Math.sin(t*12));candleL.intensity=.34+.045*Math.sin(t*9+Math.sin(t*3))+flare*.18;
   const s=sideOf(me.role);
   cam.rotation.order='YXZ';cam.position.set(Math.sin(t*.3)*.015,1.72+Math.sin(t*.6)*.01,s*1.42);cam.rotation.set(pitch,(s===1?0:Math.PI)+yaw,0);
+  if(freeWalk){const speed=2.1*dt,forward=new THREE.Vector3(Math.sin(cam.rotation.y),0,Math.cos(cam.rotation.y));if(walkKeys.KeyW)cam.position.addScaledVector(forward,-speed);if(walkKeys.KeyS)cam.position.addScaledVector(forward,speed);if(walkKeys.KeyA)cam.position.x-=speed;if(walkKeys.KeyD)cam.position.x+=speed;cam.position.x=THREE.MathUtils.clamp(cam.position.x,-5,5);cam.position.z=THREE.MathUtils.clamp(cam.position.z,-6,6)}
+  if(rainOn){const p=rainGeo.attributes.position;for(let i=0;i<rainCount;i++){p.array[i*3+1]-=rainVel[i]*dt;if(p.array[i*3+1]<0){p.array[i*3+1]=12+Math.random()*4;p.array[i*3]=(Math.random()-.5)*34;p.array[i*3+2]=(Math.random()-.5)*36}}p.needsUpdate=true}
+  if(performance.now()<dancingUntil){aMe.rotation.y=Math.sin(t*2.2)*.22;aHer.rotation.y=Math.PI+Math.sin(t*2.2+.7)*.22;aMe.position.y=.025+Math.abs(Math.sin(t*2.2))*.035;aHer.position.y=.025+Math.abs(Math.sin(t*2.2+.7))*.035}else{aMe.rotation.y=0;aHer.rotation.y=Math.PI;aMe.position.y=0;aHer.position.y=0}
+  if(holdingHands){aMe.rotation.y=Math.sin(t*1.5)*.08;aHer.rotation.y=Math.PI+Math.sin(t*1.5)*.08}
+
   const bk=Math.floor(Date.now()/70000);if(bk!==lastBk){lastBk=bk;if($('intro').style.display==='none'){starT=0;toast('🌠 نجمة بتعدي! بصوا فوق واتمنوا أمنية',5000)}}
   if(starT>=0){starT+=dt;star.visible=true;star.position.set(-20+starT*30,26-starT*12,-s*36);star.rotation.z=-Math.atan2(12,30);if(starT>1.4){starT=-1;star.visible=false}}
   flare*=.95;vTick(dt);

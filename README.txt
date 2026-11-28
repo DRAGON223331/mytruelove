@@ -1,11 +1,20 @@
-Yara Date - Performance + Waiter Delivery Update
+Yara Date — Romantic Extras Update
 
-Changes:
-- Reduced GPU render resolution moderately and removed the canvas CSS filter.
-- Converted the skyline buildings into one InstancedMesh, keeping the individual 3D building silhouettes and instanced windows.
-- Reduced the number of stars and real point lights; hanging bulbs keep their emissive glow sprites.
-- Waiter now walks to the service counter, picks up the requested items on a tray, walks to the correct table, places the food, then returns.
-- The rose is hidden at the start. When the partner whose role is "she" joins, a 4-second timer starts; the waiter collects the rose and delivers it to the table.
+Included:
+- Toggleable lightweight rain particle effect.
+- Night / sunset ambience toggle.
+- Low / medium render resolution toggle.
+- Screenshot button that saves the current canvas as a PNG.
+- Slow-dance visual moment.
+- Couple interaction toggle.
+- Optional WASD camera roaming (toggle from the ✨ menu).
+- Existing waiter, guests, menu/order flow, rose delivery, chat and music volume are retained.
+
+Controls:
+- Click ✨ for the extra actions.
+- WASD while roaming is enabled.
+- Use the 🌧️ button to toggle rain.
+- Use 📸 to save a screenshot.
 
 Keep index.html and date-cover.webp together. Open index.html or deploy the folder as before.
-JavaScript syntax checked with Node.js. Please test the live 3D scene in the target browser/device for actual FPS and animation behavior.
+JavaScript syntax checked with Node.js. Please test in the target browser for actual rendering, interactions and performance.
