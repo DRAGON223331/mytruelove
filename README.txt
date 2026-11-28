@@ -1,20 +1,22 @@
-Yara Date — Romantic Extras Update
+Yara Date — All Enhancements
 
-Included:
-- Toggleable lightweight rain particle effect.
-- Night / sunset ambience toggle.
-- Low / medium render resolution toggle.
-- Screenshot button that saves the current canvas as a PNG.
-- Slow-dance visual moment.
-- Couple interaction toggle.
-- Optional WASD camera roaming (toggle from the ✨ menu).
-- Existing waiter, guests, menu/order flow, rose delivery, chat and music volume are retained.
+Included in this build:
+- Waiter service flow with tray pickup, delivery, table service and contextual dialogue.
+- Character reactions, couple gestures, slow dance and hand-holding.
+- Performance presets: automatic, performance and high quality.
+- Cinematic camera movement toggle and screenshot capture.
+- Night / sunset ambience with lighting and fog changes.
+- Toggleable rain particles and shooting-star wishes.
+- Free camera roaming with WASD.
+- Shared date gameplay: ordering food, waiter interactions, rose delivery, chat, voice chat, reactions, questions and cheers.
 
 Controls:
-- Click ✨ for the extra actions.
-- WASD while roaming is enabled.
-- Use the 🌧️ button to toggle rain.
-- Use 📸 to save a screenshot.
+- ✨ opens the enhancements panel.
+- 🌧️ toggles rain; 🌙 switches the ambience.
+- ⚙️ cycles performance presets.
+- 📸 saves a PNG screenshot.
+- 💃 starts a short slow dance; 🤝 toggles hand-holding.
+- 🚶 enables WASD roaming; 🌠 triggers a shooting star.
+- 🎬 toggles cinematic camera movement.
 
-Keep index.html and date-cover.webp together. Open index.html or deploy the folder as before.
-JavaScript syntax checked with Node.js. Please test in the target browser for actual rendering, interactions and performance.
+Keep index.html and date-cover.webp together. Open index.html in a modern browser or deploy the folder as before.
