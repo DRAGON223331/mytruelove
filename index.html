@@ -51,7 +51,7 @@ body:after{content:"";position:fixed;inset:0;pointer-events:none;z-index:1;backg
 <canvas id="c"></canvas>
 <div id="hud"><div id="status">...</div><div><button class="ic" id="mu">🎵</button> <button class="ic" id="cr">👥</button> <button class="ic" id="more">✨</button></div></div>
 <div id="extras"><button id="weather">🌧️ مطر: إيقاف</button><button id="timeMode">🌙 ليل / غروب</button><button id="quality">⚙️ الجودة: تلقائي</button><button id="photo">📸 صورة للذكرى</button><button id="dance">💃 رقصة بطيئة</button><button id="hands">🤝 إمساك الأيدي</button><button id="walk">🚶 تجول: إيقاف</button><button id="meteor">🌠 اطلبوا أمنية</button><button id="cinema">🎬 تصوير سينمائي: تشغيل</button><button id="extrasClose" class="wide">إغلاق</button></div>
-<div id="menu"><h3>🍽️ المنيو — اختار وهنجيبه حالًا</h3><div id="items"></div><button id="clr">امسح طلبي</button></div>
+<div id="menu"><h3>🍽️ المنيو — اختار وهنجيبه حالًا</h3><button id="orderTarget" class="wide">🎀 الطلب: ليا</button><div id="items"></div><button id="clr">امسح الطلب</button><button id="tableHands" class="wide">🤝 امسك إيدها على الترابيزة</button></div>
 <div id="bar"><button id="mb" title="ميكروفون">🎤</button><input id="ti" placeholder="اكتب كلام حلو..." maxlength="120" autocomplete="off"><button id="sd">➤</button><button class="g" id="mn">🍷</button></div>
 <div id="toast"></div><div id="emo"></div>
 <div id="hint"></div>
@@ -107,7 +107,7 @@ const S=new THREE.Scene();S.background=new THREE.Color(0x100d29);S.fog=new THREE
 const rainCount=LOW_POWER?180:420,rainGeo=new THREE.BufferGeometry(),rainPos=new Float32Array(rainCount*3),rainVel=new Float32Array(rainCount);
 for(let i=0;i<rainCount;i++){rainPos[i*3]=(Math.random()-.5)*34;rainPos[i*3+1]=Math.random()*18;rainPos[i*3+2]=(Math.random()-.5)*36;rainVel[i]=8+Math.random()*7}
 rainGeo.setAttribute('position',new THREE.BufferAttribute(rainPos,3));const rainMat=new THREE.PointsMaterial({color:0xb8d9ff,size:.075,transparent:true,opacity:.62,depthWrite:false});const rainField=new THREE.Points(rainGeo,rainMat);rainField.visible=false;S.add(rainField);
-let rainOn=false,freeWalk=false,walkKeys={},dancingUntil=0,holdingHands=false,cinematic=true,dayMode=false,qualityMode=0; // 0 auto, 1 performance, 2 quality
+let rainOn=false,freeWalk=false,walkKeys={},dancingUntil=0,holdingHands=false,orderTarget='me',cinematic=true,dayMode=false,qualityMode=0; // 0 auto, 1 performance, 2 quality
 const cam=new THREE.PerspectiveCamera(55,1,.1,100);
 function rs(){R.setSize(innerWidth,innerHeight);cam.aspect=innerWidth/innerHeight;cam.fov=innerWidth<innerHeight?70:55;cam.updateProjectionMatrix()}
 addEventListener('resize',rs);rs();
@@ -273,18 +273,26 @@ function avatar(color,girl,hair,skin,kind){
   const smile=new THREE.Mesh(new THREE.TorusGeometry(.07,.009,8,20,Math.PI),M(0x9c4e50));smile.position.set(0,-.13,.235);smile.rotation.z=Math.PI;head.add(smile);
   if(woman){sphere(head,M(0xe5b85d),-.31,-.07,.015,.025,.035,.025);sphere(head,M(0xe5b85d),.31,-.07,.015,.025,.035,.025)}
   // articulated arms, sleeves, hands
+  const arms={};
   [-1,1].forEach(side=>{
-    const arm=new THREE.Group();arm.position.set(side*.28,1.35,0);g.add(arm);
+    const arm=new THREE.Group();arm.position.set(side*.28,1.35,0);g.add(arm);arms[side]=arm;
     limb(arm,waiter?M(0xffffff):outfit,[0,0,0],[side*.045,-.29,.035],.085,.07);
     limb(arm,waiter?M(0xffffff):outfit,[side*.045,-.29,.035],[side*.07,-.55,.11],.07,.055);
     sphere(arm,skinMat,side*.07,-.62,.12,.065,.085,.055);
     if(!waiter&&!woman)box(arm,M(0x1b2946),side*.04,-.08,.015,.18,.08,.18,side*.1);
   });
-  g.userData.head=head;g.userData.legs=legs;S.add(g);return g;
+  g.userData.head=head;g.userData.legs=legs;g.userData.arms=arms;S.add(g);return g;
 }
 const SEAT={he:{z:1.5,ry:Math.PI},she:{z:-1.5,ry:0}};
 const aMe=avatar(0x26385e,false,0x2a1a10,0xf1c9a5,'man'),aHer=avatar(0xc95e7e,true,0x21151d,0xf1c9a5,'woman'),aWt=avatar(0xf5f5f5,false,0x17151a,0xf1c9a5,'waiter');
 aWt.visible=true;
+// A small pair of joined hands rests visibly on the tabletop when the couple chooses the gesture.
+const tableHands=new THREE.Group();tableHands.position.set(0,1.015,.18);tableHands.visible=false;S.add(tableHands);
+const handSkin=M(0xf1c9a5),handCuffA=M(0x26385e),handCuffB=M(0xc95e7e);
+const handA=add(new THREE.SphereGeometry(1,16,12),handSkin,-.105,0,0,tableHands);handA.scale.set(.15,.045,.085);handA.rotation.y=-.22;
+const handB=add(new THREE.SphereGeometry(1,16,12),handSkin,.105,.006,.015,tableHands);handB.scale.set(.15,.045,.085);handB.rotation.y=.22;
+add(new THREE.BoxGeometry(.09,.055,.12),handCuffA,-.22,0,-.005,tableHands);add(new THREE.BoxGeometry(.09,.055,.12),handCuffB,.22,.006,.01,tableHands);
+const handHeart=add(new THREE.SphereGeometry(.035,12,10),M(0xff6f9f,0x7b163e),0,.055,.105,tableHands);handHeart.scale.set(1,.8,.45);
 function seatAv(av,role){av.position.set(0,0,SEAT[role].z);av.rotation.y=SEAT[role].ry}
 const sideOf=role=>role==='he'?1:-1;
 const legGeo=new THREE.CylinderGeometry(.09,.08,.7,10);legGeo.translate(0,-.35,0);
@@ -362,7 +370,9 @@ function refresh(){
   if(typeof p.yaw==='number'&&typeof p.pitch==='number'){pyaw=Math.max(-1.6,Math.min(1.6,p.yaw));ppitch=Math.max(-.8,Math.min(.8,p.pitch))}aHer.visible=true;tags.her.style.display='block';tags.her.textContent=String(p.name).slice(0,14);
   st.textContent='💞 '+String(p.name).slice(0,14)+' معاك دلوقتي';
   if(p.sayAt&&p.sayAt!==lastSay&&p.say){lastSay=p.sayAt;sayB('her',String(p.say).slice(0,120));if(ac)pop()}
-  syncOrder(-sideOf(me.role),Array.isArray(p.order)?p.order.slice(0,8):[]);
+  const targetRole=p.orderTarget==='she'?'she':(p.role||'he');
+  syncOrder(sideOf(targetRole),Array.isArray(p.order)?p.order.slice(0,8):[]);
+  if(typeof p.holdingHands==='boolean'&&p.holdingHands!==holdingHands){holdingHands=p.holdingHands;tableHands.visible=holdingHands;setActive('hands',holdingHands);$('tableHands').textContent=holdingHands?'💗 سبتوا إيدين بعض':'🤝 امسك إيدها على الترابيزة'}
   const nm=String(p.name).slice(0,14);
   if(!gifted){gifted=true;burst('💞',5,true);toast('💞 '+nm+' دخل الديت... الليلة بدأت',4000)}if(p.role==='she'&&!flowerScheduled){flowerScheduled=true;setTimeout(()=>{if($('intro').style.display==='none')jobs.push({ask:true,gift:true,msg:'ورد من المحل لأحلى اتنين الليلة 🌹',side:sideOf(me.role),list:[]})},4000)}
   if(p.emoAt&&p.emoAt!==lastEmo){lastEmo=p.emoAt;if(Date.now()-p.emoAt<6000&&EMO.includes(p.emo)&&p.emo!=='🥂'&&p.emo!=='💌'){burst(p.emo,6,true);if(ac)pop()}}
@@ -375,13 +385,13 @@ function send(txt){txt=(txt||'').trim().slice(0,120);if(!txt)return;sayB('me',tx
 $('sd').onclick=()=>{send($('ti').value);$('ti').value='';if(fine)setChat(false)};
 $('ti').onkeydown=e=>{if(e.key==='Enter'){$('sd').click()}else if(e.key==='Escape'){setChat(false)}};
 $('mn').onclick=()=>{const m=$('menu');m.style.display=m.style.display==='block'?'none':'block'};
-const items=$('items');
+const items=$('items'),orderLists={me:[],her:[]};
 MENU.forEach(it=>{const b=document.createElement('button');b.textContent=it[0];b.onclick=()=>{
-  const o=(mine.order||[]).slice();if(o.length>=8)return;o.push(it[0]);setOrder(o)};items.appendChild(b)});
+  const o=orderLists[orderTarget].slice();if(o.length>=8)return;o.push(it[0]);setOrder(o)};items.appendChild(b)});
+$('orderTarget').onclick=()=>{orderTarget=orderTarget==='me'?'her':'me';$('orderTarget').textContent=orderTarget==='her'?'🎀 الطلب: ليها ❤️':'🍽️ الطلب: ليا';mine.order=orderLists[orderTarget].slice();pub({order:mine.order,orderTarget:orderTarget==='her'?'she':'me'});toast(orderTarget==='her'?'اختار أكلها وهيجيلها على الترابيزة 💗':'الطلب الجاي هيكون ليك',2200)};
 $('clr').onclick=()=>setOrder([]);
 function setOrder(o){
-  clink();pub({order:o});
-  const side=sideOf(me.role);
+  clink();orderLists[orderTarget]=o.slice();const side=sideOf(orderTarget==='her'?'she':me.role);pub({order:o,orderTarget:orderTarget==='her'?'she':'me'});
   if(o.length<=shown[side].length){shown[side]=o.slice();renderFood(side,o);return}
   jobs.push({side,list:o.slice()});
 }
@@ -397,7 +407,7 @@ async function start(role){
   // swap look: she wears pink/long hair
   [aMe,aHer].forEach(a=>a.visible=true);aHer.visible=false;aMe.userData.head.visible=false;
   tags.me.textContent=me.name+' (أنا)';setChat(false);$('emo').style.display='flex';const hn=$('hint');hn.style.display='block';hn.textContent=fine?'اضغط على الشاشة لقفل الماوس • Esc لإظهاره • T للكتابة • M للمنيو':'اسحب الشاشة للنظر حواليك';setTimeout(()=>hn.style.display='none',12000);setInterval(()=>{if(wState==='idle'&&!jobs.length)jobs.push({ask:true,side:sideOf(me.role),list:[]})},35000);
-  mine={app:'yara-date',name:me.name,role:me.role,order:[]};
+  orderTarget='me';orderLists.me=[];orderLists.her=[];$('orderTarget').textContent='🍽️ الطلب: ليا';mine={app:'yara-date',name:me.name,role:me.role,order:[],orderTarget:'me',holdingHands:false};
   try{
     room=await claude.use('room');
     if(room){room.onPeers(onPeers);initRtc();room.presence(mine).catch(()=>{});onPeers({peers:room.peers()})}
@@ -429,7 +439,8 @@ $('timeMode').onclick=()=>{dayMode=!dayMode;const target=dayMode?new THREE.Color
 $('quality').onclick=()=>{qualityMode=(qualityMode+1)%3;const dpr=qualityMode===1?.55:qualityMode===2?Math.min(devicePixelRatio,1.25):Math.min(devicePixelRatio,LOW_POWER?.68:.82);R.setPixelRatio(dpr);R.setSize(innerWidth,innerHeight,false);frameInterval=qualityMode===1?1000/28:qualityMode===2?1000/50:1000/35;$('quality').textContent=['⚙️ الجودة: تلقائي','⚡ الجودة: أداء','✨ الجودة: عالية'][qualityMode];setActive('quality',qualityMode!==0);toast(['تم ضبط الجودة تلقائيًا','تم تفعيل وضع الأداء','تم تفعيل الجودة العالية'][qualityMode],1800)};
 $('photo').onclick=()=>{try{R.render(S,cam);const a=document.createElement('a');a.download='yara-date-memory-'+new Date().toISOString().slice(0,10)+'.png';a.href=R.domElement.toDataURL('image/png');a.click();toast('📸 اتحفظت الصورة! خليها ذكرى حلوة 💕',2500)}catch(e){toast('مش قادر أحفظ الصورة في المتصفح ده',2500)}};
 $('dance').onclick=()=>{dancingUntil=performance.now()+18000;holdingHands=false;setActive('dance',true);setActive('hands',false);toast('💃 رقصة بطيئة لمدة 18 ثانية... قربوا من بعض',3000);setTimeout(()=>setActive('dance',false),18000)};
-$('hands').onclick=()=>{holdingHands=!holdingHands;if(holdingHands)dancingUntil=0;setActive('hands',holdingHands);setActive('dance',false);toast(holdingHands?'🤝 لحظة دافية... مسكتوا إيدين بعض':'💕 سبتوا إيدين بعض',1800)};
+function setHands(on){holdingHands=!!on;if(holdingHands)dancingUntil=0;tableHands.visible=holdingHands&&aHer.visible;setActive('hands',holdingHands);setActive('dance',false);$('tableHands').textContent=holdingHands?'💗 سبتوا إيدين بعض':'🤝 امسك إيدها على الترابيزة';pub({holdingHands});toast(holdingHands?'🤝 مسكتوا إيدين بعض فوق الترابيزة 💗':'💕 سبتوا إيدين بعض',1800)}
+$('hands').onclick=()=>setHands(!holdingHands);$('tableHands').onclick=()=>setHands(!holdingHands);
 $('walk').onclick=()=>{freeWalk=!freeWalk;walkKeys={};$('walk').textContent=freeWalk?'🚶 تجول: تشغيل':'🚶 تجول: إيقاف';setActive('walk',freeWalk);if(!freeWalk&&document.exitPointerLock)document.exitPointerLock();toast(freeWalk?'استخدم WASD للتجول':'رجعنا لمكان الترابيزة',1800)};
 $('meteor').onclick=()=>{starT=0;toast('🌠 نجمة شهاب! اتمنوا أمنية سوا 💫',3500);burst('✨',5,false)};
 $('cinema').onclick=()=>{cinematic=!cinematic;$('cinema').textContent=cinematic?'🎬 تصوير سينمائي: تشغيل':'🎬 تصوير سينمائي: إيقاف';setActive('cinema',cinematic);toast(cinematic?'تم تشغيل حركة الكاميرا السينمائية':'تم تثبيت الكاميرا',1800)};
@@ -505,7 +516,7 @@ function loop(nowFrame){
   if(freeWalk){const speed=2.1*dt,forward=new THREE.Vector3(Math.sin(cam.rotation.y),0,Math.cos(cam.rotation.y));if(walkKeys.KeyW)cam.position.addScaledVector(forward,-speed);if(walkKeys.KeyS)cam.position.addScaledVector(forward,speed);if(walkKeys.KeyA)cam.position.x-=speed;if(walkKeys.KeyD)cam.position.x+=speed;cam.position.x=THREE.MathUtils.clamp(cam.position.x,-5,5);cam.position.z=THREE.MathUtils.clamp(cam.position.z,-6,6)}
   if(rainOn){const p=rainGeo.attributes.position;for(let i=0;i<rainCount;i++){p.array[i*3+1]-=rainVel[i]*dt;if(p.array[i*3+1]<0){p.array[i*3+1]=12+Math.random()*4;p.array[i*3]=(Math.random()-.5)*34;p.array[i*3+2]=(Math.random()-.5)*36}}p.needsUpdate=true}
   if(performance.now()<dancingUntil){aMe.rotation.y=Math.sin(t*2.2)*.22;aHer.rotation.y=Math.PI+Math.sin(t*2.2+.7)*.22;aMe.position.y=.025+Math.abs(Math.sin(t*2.2))*.035;aHer.position.y=.025+Math.abs(Math.sin(t*2.2+.7))*.035}else{aMe.rotation.y=0;aHer.rotation.y=Math.PI;aMe.position.y=0;aHer.position.y=0}
-  if(holdingHands){aMe.rotation.y=Math.sin(t*1.5)*.08;aHer.rotation.y=Math.PI+Math.sin(t*1.5)*.08;aMe.position.x=-.08+Math.sin(t*1.5)*.025;aHer.position.x=.08+Math.sin(t*1.5)*.025}else{aMe.position.x=0;aHer.position.x=0}
+  if(holdingHands){aMe.rotation.y=Math.sin(t*1.5)*.08;aHer.rotation.y=Math.PI+Math.sin(t*1.5)*.08;aMe.position.x=-.08+Math.sin(t*1.5)*.025;aHer.position.x=.08+Math.sin(t*1.5)*.025;tableHands.visible=aHer.visible;tableHands.position.y=1.015+Math.sin(t*2.2)*.008;aMe.userData.arms[1].rotation.x=-.58;aHer.userData.arms[1].rotation.x=-.58;aMe.userData.arms[1].rotation.z=-.12;aHer.userData.arms[1].rotation.z=.12}else{aMe.position.x=0;aHer.position.x=0;tableHands.visible=false;aMe.userData.arms[1].rotation.set(0,0,0);aHer.userData.arms[1].rotation.set(0,0,0)}
 
   const bk=Math.floor(Date.now()/70000);if(bk!==lastBk){lastBk=bk;if($('intro').style.display==='none'){starT=0;toast('🌠 نجمة بتعدي! بصوا فوق واتمنوا أمنية',5000)}}
   if(starT>=0){starT+=dt;star.visible=true;star.position.set(-20+starT*30,26-starT*12,-s*36);star.rotation.z=-Math.atan2(12,30);if(starT>1.4){starT=-1;star.visible=false}}
